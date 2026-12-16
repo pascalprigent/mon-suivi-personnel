@@ -12,11 +12,9 @@ class Application:
         self.root = root
         self.root.title("Mon suivi personnel - Laboratoire")
         self.root.geometry("950x600")
-
         self.bilans = []
         self.fichier = None
         self.entrees = {}
-
         self.creer_interface()
 
     def creer_interface(self):
@@ -29,11 +27,23 @@ class Application:
             ttk.Label(formulaire, text=champ).grid(
                 row=0, column=colonne, padx=5, pady=5
             )
-
             entree = ttk.Entry(formulaire, width=12)
             entree.grid(row=1, column=colonne, padx=5, pady=5)
             self.entrees[champ] = entree
-            entree.bind("<Return>", self.passer_au_champ_suivant)
+
+        # Gestion de la touche ENTREE
+        for index, champ in enumerate(CHAMPS):
+            if index < len(CHAMPS) - 1:
+                suivant = CHAMPS[index + 1]
+                self.entrees[champ].bind(
+                    "<Return>",
+                    lambda event, nom=suivant: self.focus_champ(nom)
+                )
+            else:
+                self.entrees[champ].bind(
+                    "<Return>",
+                    lambda event: self.ajouter()
+                )
 
         ttk.Button(
             formulaire, text="Ajouter le bilan",
@@ -77,16 +87,8 @@ class Application:
         self.statut = ttk.Label(self.root, text="Aucun fichier ouvert")
         self.statut.pack(pady=5)
 
-    def passer_au_champ_suivant(self, evenement):
-        champs = list(self.entrees.values())
-        champ_actuel = evenement.widget
-        index = champs.index(champ_actuel)
-
-        if index < len(champs) - 1:
-            champs[index + 1].focus_set()
-        else:
-            self.ajouter()
-
+    def focus_champ(self, nom):
+        self.entrees[nom].focus_set()
         return "break"
 
     def actualiser(self):
@@ -108,7 +110,7 @@ class Application:
                 "Date manquante", "Merci de renseigner la date."
             )
             self.entrees["Date"].focus_set()
-            return
+            return "break"
 
         self.bilans.append(bilan)
         self.bilans.sort(key=lambda b: b.get("Date", ""))
@@ -118,44 +120,41 @@ class Application:
             entree.delete(0, tk.END)
 
         self.entrees["Date"].focus_set()
+        return "break"
 
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
             title="Ouvrir les bilans",
             filetypes=[("Fichiers JSON", "*.json")]
         )
-
         if not chemin:
             return
 
         try:
             with open(chemin, "r", encoding="utf-8") as fichier:
                 donnees = json.load(fichier)
-
             if not isinstance(donnees, list):
                 raise ValueError("Format incorrect")
-
             self.bilans = donnees
             self.fichier = chemin
             self.actualiser()
             self.statut.config(
                 text="Fichier ouvert : " + os.path.basename(chemin)
             )
-
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
 
     def enregistrer(self):
         if not self.fichier:
-            self.fichier = filedialog.asksaveasfilename(
+            chemin = filedialog.asksaveasfilename(
                 title="Enregistrer les bilans",
                 defaultextension=".json",
                 initialfile="laboratoire.json",
                 filetypes=[("Fichiers JSON", "*.json")]
             )
-
-        if not self.fichier:
-            return
+            if not chemin:
+                return
+            self.fichier = chemin
 
         try:
             with open(self.fichier, "w", encoding="utf-8") as fichier:
@@ -163,15 +162,12 @@ class Application:
                     self.bilans, fichier,
                     ensure_ascii=False, indent=2
                 )
-
             self.statut.config(text="Bilans enregistrés sur votre PC.")
-
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
 
     def supprimer(self):
         selection = self.tableau.selection()
-
         if not selection:
             messagebox.showinfo(
                 "Sélection", "Sélectionnez d'abord un bilan."
