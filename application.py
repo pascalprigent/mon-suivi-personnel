@@ -44,7 +44,6 @@ class Application:
         self.parametres = {}
         self.image_banniere = None
         self.icones_boutons = {}
-
         self.charger_parametres()
         self.creer_interface()
         self.charger_dernier_fichier()
@@ -62,9 +61,6 @@ class Application:
         def charger_modules():
             try:
                 from matplotlib.figure import Figure
-                from matplotlib.backends.backend_tkagg import (
-                    FigureCanvasTkAgg, NavigationToolbar2Tk
-                )
                 from matplotlib.backends.backend_agg import FigureCanvasAgg
                 figure = Figure(figsize=(2, 2), dpi=80)
                 canvas = FigureCanvasAgg(figure)
@@ -79,23 +75,17 @@ class Application:
         cadre = tk.Frame(self.root, bg="#eaf4fc")
         cadre.pack(fill="x", padx=10, pady=(8, 3))
         try:
-            image = Image.open(
-                chemin_ressource("banniere_laboratoire.png")
-            ).convert("RGB")
+            image = Image.open(chemin_ressource("banniere_laboratoire.png")).convert("RGB")
             image = image.resize((1080, 180), Image.Resampling.LANCZOS)
             self.image_banniere = ImageTk.PhotoImage(image)
-            tk.Label(
-                cadre, image=self.image_banniere,
-                borderwidth=0, bg="#eaf4fc"
-            ).pack(fill="x")
+            tk.Label(cadre, image=self.image_banniere, borderwidth=0,
+                     bg="#eaf4fc").pack(fill="x")
         except Exception as erreur:
             cadre.configure(height=65)
             cadre.pack_propagate(False)
-            tk.Label(
-                cadre, text="MON SUIVI PERSONNEL - LABORATOIRE",
-                font=("Segoe UI", 19, "bold"),
-                fg="#1769aa", bg="#eaf4fc"
-            ).pack(expand=True)
+            tk.Label(cadre, text="MON SUIVI PERSONNEL - LABORATOIRE",
+                     font=("Segoe UI", 19, "bold"), fg="#1769aa",
+                     bg="#eaf4fc").pack(expand=True)
             print("Bannière non chargée :", erreur)
 
     def creer_icone(self, type_icone):
@@ -108,13 +98,12 @@ class Application:
             dessin.polygon([(9, 22), (18, 32), (27, 22)], fill=bleu)
             dessin.line((7, 34, 29, 34), fill=bleu, width=3)
         elif type_icone == "ouvrir":
-            dessin.polygon(
-                [(3, 10), (15, 10), (19, 14), (33, 14), (31, 31), (4, 31)],
-                fill=clair, outline=bleu
-            )
+            dessin.polygon([(3, 10), (15, 10), (19, 14), (33, 14),
+                            (31, 31), (4, 31)], fill=clair, outline=bleu)
             dessin.line((3, 14, 33, 14), fill=bleu, width=3)
         elif type_icone == "enregistrer":
-            dessin.rounded_rectangle((4, 4, 32, 32), radius=3, fill=clair, outline=bleu, width=3)
+            dessin.rounded_rectangle((4, 4, 32, 32), radius=3,
+                                     fill=clair, outline=bleu, width=3)
             dessin.rectangle((10, 5, 26, 15), fill=bleu, outline=bleu)
             dessin.rectangle((10, 21, 26, 30), fill="white", outline=bleu, width=2)
         elif type_icone == "supprimer":
@@ -152,11 +141,8 @@ class Application:
         self.afficher_banniere()
         formulaire = ttk.LabelFrame(self.root, text="Nouveau bilan", padding=10)
         formulaire.pack(fill="x", padx=10, pady=5)
-
         for colonne, champ in enumerate(CHAMPS):
-            ttk.Label(formulaire, text=champ).grid(
-                row=0, column=colonne, padx=5, pady=5
-            )
+            ttk.Label(formulaire, text=champ).grid(row=0, column=colonne, padx=5, pady=5)
             entree = ttk.Entry(formulaire, width=14)
             entree.grid(row=1, column=colonne, padx=5, pady=5)
             self.entrees[champ] = entree
@@ -165,68 +151,55 @@ class Application:
             if index < len(CHAMPS) - 1:
                 suivant = CHAMPS[index + 1]
                 self.entrees[champ].bind(
-                    "<Return>", lambda event, nom=suivant: self.focus_champ(nom)
-                )
+                    "<Return>", lambda event, nom=suivant: self.focus_champ(nom))
             else:
                 self.entrees[champ].bind(
-                    "<Return>", lambda event: self.action_formulaire()
-                )
+                    "<Return>", lambda event: self.action_formulaire())
 
         style = ttk.Style()
-        style.configure(
-            "Bleu.TButton",
-            background="#dceeff", foreground="#145a8d",
-            padding=(12, 7), font=("Segoe UI", 10, "bold")
-        )
-        style.map(
-            "Bleu.TButton",
-            background=[("active", "#c5e3fb"), ("pressed", "#afd7f5")],
-            foreground=[("disabled", "#8a9aa8")]
-        )
+        # Le thème clam respecte les couleurs de fond des en-têtes sous Windows.
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("Bleu.TButton", background="#dceeff",
+                        foreground="#145a8d", padding=(12, 7),
+                        font=("Segoe UI", 10, "bold"))
+        style.map("Bleu.TButton",
+                  background=[("active", "#c5e3fb"), ("pressed", "#afd7f5")],
+                  foreground=[("disabled", "#8a9aa8")])
 
         self.bouton_ajouter = ttk.Button(
             formulaire, text="Ajouter le bilan",
-            command=self.action_formulaire, style="Bleu.TButton"
-        )
+            command=self.action_formulaire, style="Bleu.TButton")
         self.bouton_ajouter.grid(row=2, column=0, columnspan=4, pady=10)
-
         self.bouton_annuler = ttk.Button(
             formulaire, text="Annuler la modification",
-            command=self.annuler_modification,
-            state="disabled", style="Bleu.TButton"
-        )
+            command=self.annuler_modification, state="disabled",
+            style="Bleu.TButton")
         self.bouton_annuler.grid(row=2, column=4, columnspan=3, pady=10)
 
         cadre = ttk.LabelFrame(self.root, text="Historique des bilans", padding=10)
         cadre.pack(fill="both", expand=True, padx=10, pady=5)
-
-        style.configure(
-            "Historique.Treeview",
-            rowheight=25, font=("Segoe UI", 10)
-        )
-        style.configure(
-            "Historique.Treeview.Heading",
-            background="#cfe8fb", foreground="#145a8d",
-            font=("Segoe UI", 10, "bold"),
-            relief="flat", padding=(5, 7)
-        )
-        style.map(
-            "Historique.Treeview.Heading",
-            background=[("active", "#b9dcf5")]
-        )
-
+        style.configure("Historique.Treeview", rowheight=25,
+                        font=("Segoe UI", 10), background="#ffffff",
+                        fieldbackground="#ffffff", foreground="#202020")
+        style.configure("Historique.Treeview.Heading",
+                        background="#cfe8fb", foreground="#145a8d",
+                        font=("Segoe UI", 10, "bold"),
+                        relief="flat", padding=(5, 7))
+        style.map("Historique.Treeview.Heading",
+                  background=[("active", "#b9dcf5")],
+                  foreground=[("active", "#145a8d")])
         colonnes = [c.lower() for c in CHAMPS]
         self.tableau = ttk.Treeview(
             cadre, columns=colonnes, show="headings",
-            selectmode="browse", style="Historique.Treeview"
-        )
+            selectmode="browse", style="Historique.Treeview")
         for champ in CHAMPS:
             self.tableau.heading(champ.lower(), text=champ)
             self.tableau.column(champ.lower(), width=120, anchor="center")
-
-        barre_defilement = ttk.Scrollbar(
-            cadre, orient="vertical", command=self.tableau.yview
-        )
+        barre_defilement = ttk.Scrollbar(cadre, orient="vertical",
+                                         command=self.tableau.yview)
         self.tableau.configure(yscrollcommand=barre_defilement.set)
         self.tableau.pack(side="left", fill="both", expand=True)
         barre_defilement.pack(side="right", fill="y")
@@ -239,29 +212,24 @@ class Application:
             ("ouvrir", "Ouvrir un fichier", self.ouvrir),
             ("enregistrer", "Enregistrer", self.enregistrer),
             ("supprimer", "Supprimer le bilan sélectionné", self.supprimer),
-            ("graphique", "Voir les graphiques", self.afficher_graphiques)
-        ]
+            ("graphique", "Voir les graphiques", self.afficher_graphiques)]
         for cle, texte, commande in definitions:
             self.icones_boutons[cle] = self.creer_icone(cle)
-            ttk.Button(
-                boutons, text=texte, image=self.icones_boutons[cle],
-                compound="left", command=commande
-            ).pack(side="left", fill="x", expand=True, padx=4, ipady=7)
-
+            ttk.Button(boutons, text=texte, image=self.icones_boutons[cle],
+                       compound="left", command=commande).pack(
+                           side="left", fill="x", expand=True, padx=4, ipady=7)
         self.statut = ttk.Label(self.root, text="Aucun fichier ouvert")
         self.statut.pack(pady=5)
 
     def importer_csv(self):
         chemin = filedialog.askopenfilename(
             title="Importer les données Google Sheets",
-            filetypes=[("Fichiers CSV", "*.csv"), ("Tous les fichiers", "*.*")]
-        )
+            filetypes=[("Fichiers CSV", "*.csv"), ("Tous les fichiers", "*.*")])
         if not chemin:
             return
         if not messagebox.askyesno(
             "Remplacer les données",
-            "Cette importation va remplacer tous les bilans actuellement affichés.\n\nSouhaitez-vous continuer ?"
-        ):
+            "Cette importation va remplacer tous les bilans actuellement affichés.\n\nSouhaitez-vous continuer ?"):
             return
         try:
             with open(chemin, "r", encoding="utf-8-sig", newline="") as fichier_csv:
@@ -279,14 +247,11 @@ class Application:
                     raise ValueError(
                         "Les colonnes du fichier ne correspondent pas à celles de l'application.\n\n"
                         "Colonnes attendues :\n" + " ; ".join(CHAMPS) +
-                        "\n\nColonnes trouvées :\n" + " ; ".join(entetes)
-                    )
+                        "\n\nColonnes trouvées :\n" + " ; ".join(entetes))
                 nouveaux_bilans = []
                 for numero, ligne in enumerate(lecteur, start=2):
-                    bilan = {
-                        champ: (ligne.get(champ, "") or "").strip()
-                        for champ in CHAMPS
-                    }
+                    bilan = {champ: (ligne.get(champ, "") or "").strip()
+                             for champ in CHAMPS}
                     if not any(bilan.values()):
                         continue
                     if not bilan["Date"]:
@@ -303,13 +268,10 @@ class Application:
             messagebox.showinfo(
                 "Importation terminée",
                 f"{len(self.bilans)} bilans ont été importés avec succès.\n\n"
-                "Pensez maintenant à cliquer sur Enregistrer pour sauvegarder les données sur votre PC."
-            )
+                "Pensez maintenant à cliquer sur Enregistrer pour sauvegarder les données sur votre PC.")
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur d'importation",
-                "Le fichier n'a pas pu être importé.\n\n" + str(erreur)
-            )
+            messagebox.showerror("Erreur d'importation",
+                                 "Le fichier n'a pas pu être importé.\n\n" + str(erreur))
 
     def cle_date(self, bilan):
         valeur = str(bilan.get("Date", "")).strip()
@@ -431,8 +393,7 @@ class Application:
 
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
-            title="Ouvrir les bilans", filetypes=[("Fichiers JSON", "*.json")]
-        )
+            title="Ouvrir les bilans", filetypes=[("Fichiers JSON", "*.json")])
         if not chemin:
             return
         try:
@@ -455,8 +416,7 @@ class Application:
             chemin = filedialog.asksaveasfilename(
                 title="Enregistrer les bilans", defaultextension=".json",
                 initialfile="laboratoire.json",
-                filetypes=[("Fichiers JSON", "*.json")]
-            )
+                filetypes=[("Fichiers JSON", "*.json")])
             if not chemin:
                 return
             self.fichier = chemin
@@ -487,14 +447,13 @@ class Application:
         try:
             from matplotlib.figure import Figure
             from matplotlib.backends.backend_tkagg import (
-                FigureCanvasTkAgg, NavigationToolbar2Tk
-            )
+                FigureCanvasTkAgg, NavigationToolbar2Tk)
             import matplotlib.dates as mdates
+            from matplotlib.ticker import FuncFormatter
         except Exception as erreur:
             messagebox.showerror(
                 "Erreur graphique",
-                "Impossible de charger le module graphique :\n" + str(erreur)
-            )
+                "Impossible de charger le module graphique :\n" + str(erreur))
             return
 
         bilans_tries = sorted(self.bilans, key=self.cle_date)
@@ -505,9 +464,7 @@ class Application:
                 points.append((date, bilan))
         if not points:
             messagebox.showinfo(
-                "Graphiques",
-                "Aucune date reconnue. Utilisez le format JJ/MM/AAAA."
-            )
+                "Graphiques", "Aucune date reconnue. Utilisez le format JJ/MM/AAAA.")
             return
 
         fenetre = tk.Toplevel(self.root)
@@ -522,7 +479,6 @@ class Application:
         figure = Figure(figsize=(11, 6), dpi=100)
         axe = figure.add_subplot(111)
         nombre_courbes = 0
-
         for champ in CHAMPS_GRAPHIQUE:
             valeurs_x, valeurs_y = [], []
             for date, bilan in points:
@@ -531,39 +487,33 @@ class Application:
                     valeurs_x.append(date)
                     valeurs_y.append(valeur)
             if valeurs_y:
-                axe.plot(
-                    valeurs_x, valeurs_y, marker="o",
-                    markersize=3, linewidth=2, label=champ
-                )
+                axe.plot(valeurs_x, valeurs_y, marker="o",
+                         markersize=3, linewidth=2, label=champ)
                 nombre_courbes += 1
-
         if nombre_courbes == 0:
             fenetre.destroy()
             messagebox.showinfo(
-                "Graphiques",
-                "Aucune valeur numérique HG, LDL ou CHL à afficher."
-            )
+                "Graphiques", "Aucune valeur numérique HG, LDL ou CHL à afficher.")
             return
 
         axe.set_title("Évolution des résultats du laboratoire")
-        axe.set_xlabel("Dates")
+        axe.set_xlabel("Trimestres")
         axe.set_ylabel("Valeurs")
+        # Une seule graduation par trimestre, libellée T1/T2/T3/T4 + année.
         axe.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 4, 7, 10]))
-        axe.xaxis.set_major_formatter(mdates.DateFormatter("%m/%Y"))
-        axe.tick_params(axis="x", labelsize=8)
+        def formater_trimestre(numero_date, position):
+            date = mdates.num2date(numero_date)
+            trimestre = (date.month - 1) // 3 + 1
+            return f"T{trimestre} {date.year}"
+        axe.xaxis.set_major_formatter(FuncFormatter(formater_trimestre))
+        axe.tick_params(axis="x", labelsize=8, rotation=0)
         axe.tick_params(axis="y", labelsize=9)
-        figure.autofmt_xdate(rotation=35, ha="right")
         axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
-
         marges = self.parametres.get("marges_graphique", {
-            "gauche": 0.10, "droite": 0.95,
-            "bas": 0.20, "haut": 0.90
-        })
-        figure.subplots_adjust(
-            left=marges["gauche"], right=marges["droite"],
-            bottom=marges["bas"], top=marges["haut"]
-        )
+            "gauche": 0.10, "droite": 0.95, "bas": 0.20, "haut": 0.90})
+        figure.subplots_adjust(left=marges["gauche"], right=marges["droite"],
+                               bottom=marges["bas"], top=marges["haut"])
 
         cadre_commandes = ttk.Frame(fenetre)
         cadre_commandes.pack(side="top", fill="x", padx=8, pady=6)
@@ -595,55 +545,43 @@ class Application:
                 ("Marge gauche", "gauche", 0.05, 0.35),
                 ("Marge droite", "droite", 0.65, 0.99),
                 ("Marge basse", "bas", 0.05, 0.45),
-                ("Marge haute", "haut", 0.60, 0.99)
-            ]
+                ("Marge haute", "haut", 0.60, 0.99)]
             for ligne, (titre, cle, minimum, maximum) in enumerate(reglages):
                 ttk.Label(dialogue, text=titre).grid(
-                    row=ligne, column=0, padx=10, pady=8, sticky="w"
-                )
+                    row=ligne, column=0, padx=10, pady=8, sticky="w")
                 variable = tk.DoubleVar(value=marges[cle])
                 variables[cle] = variable
-                tk.Scale(
-                    dialogue, variable=variable, from_=minimum, to=maximum,
-                    resolution=0.01, orient="horizontal", length=300
-                ).grid(row=ligne, column=1, padx=10, pady=5)
+                tk.Scale(dialogue, variable=variable, from_=minimum, to=maximum,
+                         resolution=0.01, orient="horizontal", length=300).grid(
+                             row=ligne, column=1, padx=10, pady=5)
 
             def appliquer():
-                nouvelles = {
-                    cle: variable.get() for cle, variable in variables.items()
-                }
+                nouvelles = {cle: variable.get()
+                             for cle, variable in variables.items()}
                 if nouvelles["gauche"] >= nouvelles["droite"]:
                     messagebox.showwarning(
                         "Réglage incorrect",
-                        "La marge gauche doit être inférieure à la marge droite."
-                    )
+                        "La marge gauche doit être inférieure à la marge droite.")
                     return
                 if nouvelles["bas"] >= nouvelles["haut"]:
                     messagebox.showwarning(
                         "Réglage incorrect",
-                        "La marge basse doit être inférieure à la marge haute."
-                    )
+                        "La marge basse doit être inférieure à la marge haute.")
                     return
                 marges.update(nouvelles)
                 figure.subplots_adjust(
                     left=marges["gauche"], right=marges["droite"],
-                    bottom=marges["bas"], top=marges["haut"]
-                )
+                    bottom=marges["bas"], top=marges["haut"])
                 canvas.draw_idle()
                 dialogue.destroy()
 
             ttk.Button(dialogue, text="Appliquer", command=appliquer).grid(
-                row=4, column=0, pady=12
-            )
+                row=4, column=0, pady=12)
             ttk.Button(dialogue, text="Fermer", command=dialogue.destroy).grid(
-                row=4, column=1, pady=12
-            )
+                row=4, column=1, pady=12)
 
-        ttk.Button(
-            cadre_commandes, text="Régler les marges",
-            command=regler_marges
-        ).pack(side="left", padx=5)
-
+        ttk.Button(cadre_commandes, text="Régler les marges",
+                   command=regler_marges).pack(side="left", padx=5)
         canvas.draw()
         canvas.get_tk_widget().pack(side="top", fill="both", expand=True)
 
