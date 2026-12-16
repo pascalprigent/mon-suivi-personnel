@@ -5,12 +5,6 @@ import json
 import os
 from datetime import datetime
 
-from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import (
-    FigureCanvasTkAgg,
-    NavigationToolbar2Tk
-)
-
 
 CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
 CHAMPS_GRAPHIQUE = ["HG", "LDL", "CHL"]
@@ -28,27 +22,13 @@ FICHIER_PARAMETRES = os.path.join(
 )
 
 
-class BarreOutilsFrancaise(NavigationToolbar2Tk):
-    toolitems = (
-        ("Accueil", "Vue initiale", "home", "home"),
-        ("Précédent", "Vue précédente", "back", "back"),
-        ("Suivant", "Vue suivante", "forward", "forward"),
-        (None, None, None, None),
-        ("Déplacer", "Déplacer le graphique", "move", "pan"),
-        ("Zoom", "Agrandir une zone", "zoom_to_rect", "zoom"),
-        ("Marges", "Régler les marges", "subplots",
-         "configure_subplots"),
-        ("Enregistrer", "Enregistrer le graphique", "filesave",
-         "save_figure"),
-    )
-
-
 class Application:
 
     def __init__(self, root):
         self.root = root
         self.root.title("Mon suivi personnel - Laboratoire")
-        self.root.geometry("950x600")
+        self.root.geometry("1100x780")
+        self.root.minsize(950, 700)
 
         self.bilans = []
         self.fichier = None
@@ -105,7 +85,7 @@ class Application:
                 text=champ
             ).grid(row=0, column=colonne, padx=5, pady=5)
 
-            entree = ttk.Entry(formulaire, width=12)
+            entree = ttk.Entry(formulaire, width=14)
             entree.grid(row=1, column=colonne, padx=5, pady=5)
             self.entrees[champ] = entree
 
@@ -128,10 +108,7 @@ class Application:
             command=self.action_formulaire
         )
         self.bouton_ajouter.grid(
-            row=2,
-            column=0,
-            columnspan=4,
-            pady=10
+            row=2, column=0, columnspan=4, pady=10
         )
 
         self.bouton_annuler = ttk.Button(
@@ -141,10 +118,7 @@ class Application:
             state="disabled"
         )
         self.bouton_annuler.grid(
-            row=2,
-            column=4,
-            columnspan=3,
-            pady=10
+            row=2, column=4, columnspan=3, pady=10
         )
 
         cadre = ttk.LabelFrame(
@@ -159,21 +133,31 @@ class Application:
         self.tableau = ttk.Treeview(
             cadre,
             columns=colonnes,
-            show="headings"
+            show="headings",
+            selectmode="browse"
         )
 
         for champ in CHAMPS:
             self.tableau.heading(champ.lower(), text=champ)
             self.tableau.column(
                 champ.lower(),
-                width=110,
+                width=120,
                 anchor="center"
             )
 
-        self.tableau.pack(fill="both", expand=True)
+        barre_defilement = ttk.Scrollbar(
+            cadre,
+            orient="vertical",
+            command=self.tableau.yview
+        )
+        self.tableau.configure(yscrollcommand=barre_defilement.set)
 
+        self.tableau.pack(side="left", fill="both", expand=True)
+        barre_defilement.pack(side="right", fill="y")
+
+        # Un simple clic charge les données dans le formulaire.
         self.tableau.bind(
-            "<Double-1>",
+            "<<TreeviewSelect>>",
             self.charger_bilan_a_modifier
         )
 
@@ -240,14 +224,12 @@ class Application:
 
     def valeur_numerique(self, valeur):
         try:
-            return float(
-                str(valeur).strip().replace(",", ".")
-            )
+            return float(str(valeur).strip().replace(",", "."))
         except (ValueError, TypeError):
             return None
 
     # -------------------------------------------------
-    # AFFICHAGE DU TABLEAU
+    # TABLEAU
     # -------------------------------------------------
 
     def actualiser(self):
@@ -256,7 +238,6 @@ class Application:
 
         for index, bilan in enumerate(self.bilans):
             valeurs = [bilan.get(c, "") for c in CHAMPS]
-
             self.tableau.insert(
                 "",
                 "end",
@@ -284,24 +265,13 @@ class Application:
 
         self.index_modification = None
 
-        self.bouton_ajouter.config(
-            text="Ajouter le bilan"
-        )
-
-        self.bouton_annuler.config(
-            state="disabled"
-        )
-
+        self.bouton_ajouter.config(text="Ajouter le bilan")
+        self.bouton_annuler.config(state="disabled")
         self.entrees["Date"].focus_set()
-
-    # -------------------------------------------------
-    # ACTION DU BOUTON PRINCIPAL
-    # -------------------------------------------------
 
     def action_formulaire(self):
         if self.index_modification is not None:
             return self.valider_modification()
-
         return self.ajouter()
 
     # -------------------------------------------------
@@ -324,13 +294,16 @@ class Application:
         self.actualiser()
         self.vider_formulaire()
 
+        self.statut.config(
+            text="Bilan ajouté. Pensez à enregistrer."
+        )
         return "break"
 
     # -------------------------------------------------
-    # MODIFICATION
+    # MODIFICATION PAR SIMPLE CLIC
     # -------------------------------------------------
 
-    def charger_bilan_a_modifier(self, evenement):
+    def charger_bilan_a_modifier(self, evenement=None):
         selection = self.tableau.selection()
 
         if not selection:
@@ -351,13 +324,9 @@ class Application:
         self.bouton_ajouter.config(
             text="Valider la modification"
         )
-
-        self.bouton_annuler.config(
-            state="normal"
-        )
+        self.bouton_annuler.config(state="normal")
 
         self.entrees["Date"].focus_set()
-
         self.statut.config(
             text="Modification du bilan sélectionné"
         )
@@ -377,25 +346,24 @@ class Application:
             return self.ajouter()
 
         self.bilans[self.index_modification] = bilan
-
         self.trier_bilans()
         self.actualiser()
         self.vider_formulaire()
 
         self.statut.config(
-            text="Bilan modifié."
+            text="Bilan modifié. Pensez à enregistrer."
         )
-
         return "break"
 
     def annuler_modification(self):
         self.vider_formulaire()
-        self.statut.config(
-            text="Modification annulée."
+        self.tableau.selection_remove(
+            self.tableau.selection()
         )
+        self.statut.config(text="Modification annulée.")
 
     # -------------------------------------------------
-    # OUVERTURE DU DERNIER FICHIER
+    # CHARGEMENT DU DERNIER FICHIER
     # -------------------------------------------------
 
     def charger_dernier_fichier(self):
@@ -411,7 +379,6 @@ class Application:
             if isinstance(donnees, list):
                 self.bilans = donnees
                 self.fichier = chemin
-
                 self.trier_bilans()
                 self.actualiser()
 
@@ -433,9 +400,7 @@ class Application:
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
             title="Ouvrir les bilans",
-            filetypes=[
-                ("Fichiers JSON", "*.json")
-            ]
+            filetypes=[("Fichiers JSON", "*.json")]
         )
 
         if not chemin:
@@ -446,15 +411,13 @@ class Application:
                 donnees = json.load(f)
 
             if not isinstance(donnees, list):
-                raise ValueError("Format incorrect")
+                raise ValueError("Format de fichier incorrect.")
 
             self.bilans = donnees
             self.fichier = chemin
-
             self.trier_bilans()
             self.actualiser()
             self.memoriser_fichier()
-
             self.vider_formulaire()
 
             self.statut.config(
@@ -463,10 +426,7 @@ class Application:
             )
 
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur",
-                str(erreur)
-            )
+            messagebox.showerror("Erreur", str(erreur))
 
     # -------------------------------------------------
     # ENREGISTRER
@@ -478,9 +438,7 @@ class Application:
                 title="Enregistrer les bilans",
                 defaultextension=".json",
                 initialfile="laboratoire.json",
-                filetypes=[
-                    ("Fichiers JSON", "*.json")
-                ]
+                filetypes=[("Fichiers JSON", "*.json")]
             )
 
             if not chemin:
@@ -498,16 +456,12 @@ class Application:
                 )
 
             self.memoriser_fichier()
-
             self.statut.config(
                 text="Bilans enregistrés sur votre PC."
             )
 
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur",
-                str(erreur)
-            )
+            messagebox.showerror("Erreur", str(erreur))
 
     # -------------------------------------------------
     # SUPPRESSION
@@ -530,7 +484,6 @@ class Application:
             return
 
         index = int(selection[0])
-
         del self.bilans[index]
 
         self.vider_formulaire()
@@ -552,33 +505,36 @@ class Application:
             )
             return
 
-        bilans_tries = sorted(
-            self.bilans,
-            key=self.cle_date
-        )
+        # Matplotlib est importé seulement à l'ouverture
+        # des graphiques, pas au démarrage du programme.
+        try:
+            from matplotlib.figure import Figure
+            from matplotlib.backends.backend_tkagg import (
+                FigureCanvasTkAgg,
+                NavigationToolbar2Tk
+            )
+        except Exception as erreur:
+            messagebox.showerror(
+                "Erreur graphique",
+                "Impossible de charger le module graphique :\n"
+                + str(erreur)
+            )
+            return
 
-        dates = [
-            str(b.get("Date", ""))
-            for b in bilans_tries
-        ]
+        bilans_tries = sorted(self.bilans, key=self.cle_date)
+        dates = [str(b.get("Date", "")) for b in bilans_tries]
 
-        fenetre_graphique = tk.Toplevel(self.root)
-        fenetre_graphique.title(
-            "Évolution HG - LDL - CHL"
-        )
+        fenetre = tk.Toplevel(self.root)
+        fenetre.title("Évolution HG - LDL - CHL")
 
         geometrie = self.parametres.get(
             "geometrie_graphique",
-            "1050x650"
+            "1150x750"
         )
+        fenetre.geometry(geometrie)
+        fenetre.minsize(850, 600)
 
-        fenetre_graphique.geometry(geometrie)
-
-        figure = Figure(
-            figsize=(10, 5),
-            dpi=100
-        )
-
+        figure = Figure(figsize=(11, 6), dpi=100)
         axe = figure.add_subplot(111)
 
         positions = list(range(len(dates)))
@@ -605,77 +561,157 @@ class Application:
                     linewidth=2,
                     label=champ
                 )
-
                 nombre_courbes += 1
 
         if nombre_courbes == 0:
-            fenetre_graphique.destroy()
-
+            fenetre.destroy()
             messagebox.showinfo(
                 "Graphiques",
                 "Aucune valeur numérique HG, LDL ou CHL à afficher."
             )
             return
 
-        axe.set_title(
-            "Évolution des résultats du laboratoire"
-        )
-
+        axe.set_title("Évolution des résultats du laboratoire")
         axe.set_xlabel("Dates")
         axe.set_ylabel("Valeurs")
-
         axe.set_xticks(positions)
-
-        axe.set_xticklabels(
-            dates,
-            rotation=45,
-            ha="right"
-        )
-
-        axe.grid(
-            True,
-            linestyle="--",
-            alpha=0.5
-        )
-
+        axe.set_xticklabels(dates, rotation=45, ha="right")
+        axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
-        figure.tight_layout()
 
-        canvas = FigureCanvasTkAgg(
-            figure,
-            master=fenetre_graphique
+        # Marges sauvegardées et restaurées.
+        marges = self.parametres.get("marges_graphique", {
+            "gauche": 0.10,
+            "droite": 0.95,
+            "bas": 0.20,
+            "haut": 0.90
+        })
+
+        figure.subplots_adjust(
+            left=marges["gauche"],
+            right=marges["droite"],
+            bottom=marges["bas"],
+            top=marges["haut"]
         )
 
+        canvas = FigureCanvasTkAgg(figure, master=fenetre)
         canvas.draw()
-
         canvas.get_tk_widget().pack(
             fill="both",
             expand=True
         )
 
-        barre = BarreOutilsFrancaise(
-            canvas,
-            fenetre_graphique
-        )
-
-        barre.update()
-
-        def fermer_graphique():
-            self.parametres["geometrie_graphique"] = (
-                fenetre_graphique.geometry()
+        class BarreOutilsFrancaise(NavigationToolbar2Tk):
+            toolitems = (
+                ("Accueil", "Vue initiale", "home", "home"),
+                ("Précédent", "Vue précédente", "back", "back"),
+                ("Suivant", "Vue suivante", "forward", "forward"),
+                (None, None, None, None),
+                ("Déplacer", "Déplacer le graphique", "move", "pan"),
+                ("Zoom", "Agrandir une zone", "zoom_to_rect", "zoom"),
+                ("Enregistrer", "Enregistrer le graphique", "filesave", "save_figure"),
             )
 
-            self.enregistrer_parametres()
-            fenetre_graphique.destroy()
+        barre = BarreOutilsFrancaise(canvas, fenetre)
+        barre.update()
 
-        fenetre_graphique.protocol(
-            "WM_DELETE_WINDOW",
-            fermer_graphique
-        )
+        # Réglage des marges avec des commandes en français.
+        def regler_marges():
+            dialogue = tk.Toplevel(fenetre)
+            dialogue.title("Réglage des marges du graphique")
+            dialogue.resizable(False, False)
+            dialogue.transient(fenetre)
+            dialogue.grab_set()
+
+            variables = {}
+            reglages = [
+                ("Marge gauche", "gauche", 0.05, 0.35),
+                ("Marge droite", "droite", 0.65, 0.99),
+                ("Marge basse", "bas", 0.05, 0.45),
+                ("Marge haute", "haut", 0.60, 0.99)
+            ]
+
+            for ligne, (titre, cle, minimum, maximum) in enumerate(reglages):
+                ttk.Label(
+                    dialogue,
+                    text=titre
+                ).grid(row=ligne, column=0, padx=10, pady=8, sticky="w")
+
+                variable = tk.DoubleVar(value=marges[cle])
+                variables[cle] = variable
+
+                tk.Scale(
+                    dialogue,
+                    variable=variable,
+                    from_=minimum,
+                    to=maximum,
+                    resolution=0.01,
+                    orient="horizontal",
+                    length=300
+                ).grid(row=ligne, column=1, padx=10, pady=5)
+
+            def appliquer():
+                nouvelles = {
+                    cle: variable.get()
+                    for cle, variable in variables.items()
+                }
+
+                if nouvelles["gauche"] >= nouvelles["droite"]:
+                    messagebox.showwarning(
+                        "Réglage incorrect",
+                        "La marge gauche doit être inférieure à la marge droite."
+                    )
+                    return
+
+                if nouvelles["bas"] >= nouvelles["haut"]:
+                    messagebox.showwarning(
+                        "Réglage incorrect",
+                        "La marge basse doit être inférieure à la marge haute."
+                    )
+                    return
+
+                marges.update(nouvelles)
+                figure.subplots_adjust(
+                    left=marges["gauche"],
+                    right=marges["droite"],
+                    bottom=marges["bas"],
+                    top=marges["haut"]
+                )
+                canvas.draw_idle()
+                dialogue.destroy()
+
+            ttk.Button(
+                dialogue,
+                text="Appliquer",
+                command=appliquer
+            ).grid(row=4, column=0, pady=12)
+
+            ttk.Button(
+                dialogue,
+                text="Fermer",
+                command=dialogue.destroy
+            ).grid(row=4, column=1, pady=12)
+
+        cadre_commandes = ttk.Frame(fenetre)
+        cadre_commandes.pack(fill="x", padx=8, pady=6)
+
+        ttk.Button(
+            cadre_commandes,
+            text="Régler les marges",
+            command=regler_marges
+        ).pack(side="left", padx=5)
+
+        def fermer_graphique():
+            self.parametres["geometrie_graphique"] = fenetre.geometry()
+            self.parametres["marges_graphique"] = marges
+            self.enregistrer_parametres()
+            fenetre.destroy()
+
+        fenetre.protocol("WM_DELETE_WINDOW", fermer_graphique)
 
 
 # -------------------------------------------------
-# LANCEMENT DE L'APPLICATION
+# LANCEMENT
 # -------------------------------------------------
 
 if __name__ == "__main__":
