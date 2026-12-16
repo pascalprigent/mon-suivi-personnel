@@ -33,6 +33,7 @@ class Application:
             entree = ttk.Entry(formulaire, width=12)
             entree.grid(row=1, column=colonne, padx=5, pady=5)
             self.entrees[champ] = entree
+            entree.bind("<Return>", self.passer_au_champ_suivant)
 
         ttk.Button(
             formulaire, text="Ajouter le bilan",
@@ -76,6 +77,18 @@ class Application:
         self.statut = ttk.Label(self.root, text="Aucun fichier ouvert")
         self.statut.pack(pady=5)
 
+    def passer_au_champ_suivant(self, evenement):
+        champs = list(self.entrees.values())
+        champ_actuel = evenement.widget
+        index = champs.index(champ_actuel)
+
+        if index < len(champs) - 1:
+            champs[index + 1].focus_set()
+        else:
+            self.ajouter()
+
+        return "break"
+
     def actualiser(self):
         for element in self.tableau.get_children():
             self.tableau.delete(element)
@@ -94,6 +107,7 @@ class Application:
             messagebox.showwarning(
                 "Date manquante", "Merci de renseigner la date."
             )
+            self.entrees["Date"].focus_set()
             return
 
         self.bilans.append(bilan)
@@ -102,6 +116,8 @@ class Application:
 
         for entree in self.entrees.values():
             entree.delete(0, tk.END)
+
+        self.entrees["Date"].focus_set()
 
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
@@ -122,7 +138,9 @@ class Application:
             self.bilans = donnees
             self.fichier = chemin
             self.actualiser()
-            self.statut.config(text="Fichier ouvert : " + os.path.basename(chemin))
+            self.statut.config(
+                text="Fichier ouvert : " + os.path.basename(chemin)
+            )
 
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
@@ -147,6 +165,7 @@ class Application:
                 )
 
             self.statut.config(text="Bilans enregistrés sur votre PC.")
+
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
 
