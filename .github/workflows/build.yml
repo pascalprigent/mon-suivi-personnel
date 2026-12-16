@@ -30,10 +30,10 @@ jobs:
 
       - name: Compiler le programme
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name MonSuiviPersonnel --collect-all matplotlib application.py
+          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --collect-all matplotlib application.py
 
-      - name: Publier le fichier EXE
+      - name: Publier le dossier du programme
         uses: actions/upload-artifact@v4
         with:
           name: MonSuiviPersonnel-Windows
-          path: dist/MonSuiviPersonnel.exe
+          path: dist/MonSuiviPersonnel/
