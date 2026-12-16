@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
 import os
+import threading
 from datetime import datetime
 
 
@@ -39,6 +40,39 @@ class Application:
         self.charger_parametres()
         self.creer_interface()
         self.charger_dernier_fichier()
+
+        # Préchargement des graphiques après l'affichage principal.
+        self.root.after(500, self.precharger_graphiques)
+
+    # -------------------------------------------------
+    # PRECHARGEMENT DES GRAPHIQUES
+    # -------------------------------------------------
+
+    def precharger_graphiques(self):
+        def charger_modules():
+            try:
+                from matplotlib.figure import Figure
+                from matplotlib.backends.backend_tkagg import (
+                    FigureCanvasTkAgg,
+                    NavigationToolbar2Tk
+                )
+                from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+                # Prépare aussi le moteur de rendu et les polices.
+                figure = Figure(figsize=(2, 2), dpi=80)
+                canvas = FigureCanvasAgg(figure)
+
+                axe = figure.add_subplot(111)
+                axe.plot([0, 1], [0, 1])
+                canvas.draw()
+
+            except Exception:
+                pass
+
+        threading.Thread(
+            target=charger_modules,
+            daemon=True
+        ).start()
 
     # -------------------------------------------------
     # PARAMETRES
@@ -504,8 +538,6 @@ class Application:
             )
             return
 
-        # Matplotlib est chargé uniquement à l'ouverture
-        # des graphiques, pas au démarrage du programme.
         try:
             from matplotlib.figure import Figure
             from matplotlib.backends.backend_tkagg import (
@@ -592,7 +624,6 @@ class Application:
             top=marges["haut"]
         )
 
-        # Barre fixe en haut de la fenêtre.
         cadre_commandes = ttk.Frame(fenetre)
         cadre_commandes.pack(
             side="top",
@@ -601,9 +632,6 @@ class Application:
             pady=6
         )
 
-        # Bouton de réglage des marges à gauche.
-        # Les icônes de navigation seront placées à sa droite.
-        # Le canevas occupe uniquement l'espace restant en dessous.
         canvas = FigureCanvasTkAgg(figure, master=fenetre)
 
         class BarreOutilsFrancaise(NavigationToolbar2Tk):
@@ -617,8 +645,6 @@ class Application:
                 ("Enregistrer", "Enregistrer le graphique", "filesave", "save_figure"),
             )
 
-        # Important : pack_toolbar=False empêche Matplotlib
-        # de placer automatiquement les icônes en bas.
         barre = BarreOutilsFrancaise(
             canvas,
             cadre_commandes,
@@ -627,7 +653,6 @@ class Application:
         barre.pack(side="right", padx=5)
         barre.update()
 
-        # Réglage des marges avec des commandes en français.
         def regler_marges():
             dialogue = tk.Toplevel(fenetre)
             dialogue.title("Réglage des marges du graphique")
@@ -710,7 +735,6 @@ class Application:
             command=regler_marges
         ).pack(side="left", padx=5)
 
-        # Le graphique est placé sous la barre complète.
         canvas.draw()
         canvas.get_tk_widget().pack(
             side="top",
