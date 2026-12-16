@@ -912,11 +912,10 @@ class Application:
             return
 
         axe.set_title(
-            "Évolution des résultats du laboratoire"
+            "Évolution"
         )
-        axe.set_xlabel("Années")
-        axe.set_ylabel("Valeurs")
-
+        axe.set_xlabel("")
+        axe.set_ylabel("")
         # Une graduation par année
         axe.xaxis.set_major_locator(
             mdates.YearLocator()
@@ -1131,7 +1130,7 @@ class Application:
 
         ttk.Button(
             cadre_commandes,
-            text="Régler les marges",
+            text="Marges",
             command=regler_marges,
             style="MargesBlanc.TButton"
         ).pack(
