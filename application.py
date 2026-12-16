@@ -1,79 +1,175 @@
 
-import os
-import sys
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
 import json
-import webview
+import os
+
+CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
 
 
-def chemin_fichier(nom):
-    if getattr(sys, "frozen", False):
-        dossier = sys._MEIPASS
-    else:
-        dossier = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(dossier, nom)
+class Application:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Mon suivi personnel - Laboratoire")
+        self.root.geometry("950x600")
 
-
-class API:
-    def __init__(self):
-        self.window = None
+        self.bilans = []
         self.fichier = None
+        self.entrees = {}
 
-    def ouvrir_fichier(self):
-        chemins = self.window.create_file_dialog(
-            webview.OPEN_DIALOG,
-            allow_multiple=False,
-            file_types=("Fichiers JSON (*.json)",)
+        self.creer_interface()
+
+    def creer_interface(self):
+        formulaire = ttk.LabelFrame(
+            self.root, text="Nouveau bilan", padding=10
+        )
+        formulaire.pack(fill="x", padx=10, pady=10)
+
+        for colonne, champ in enumerate(CHAMPS):
+            ttk.Label(formulaire, text=champ).grid(
+                row=0, column=colonne, padx=5, pady=5
+            )
+
+            entree = ttk.Entry(formulaire, width=12)
+            entree.grid(row=1, column=colonne, padx=5, pady=5)
+            self.entrees[champ] = entree
+
+        ttk.Button(
+            formulaire, text="Ajouter le bilan",
+            command=self.ajouter
+        ).grid(row=2, column=0, columnspan=7, pady=10)
+
+        cadre = ttk.LabelFrame(
+            self.root, text="Historique des bilans", padding=10
+        )
+        cadre.pack(fill="both", expand=True, padx=10, pady=5)
+
+        colonnes = [c.lower() for c in CHAMPS]
+        self.tableau = ttk.Treeview(
+            cadre, columns=colonnes, show="headings"
         )
 
-        if not chemins:
-            return None
+        for champ in CHAMPS:
+            self.tableau.heading(champ.lower(), text=champ)
+            self.tableau.column(champ.lower(), width=110, anchor="center")
+
+        self.tableau.pack(fill="both", expand=True)
+
+        boutons = ttk.Frame(self.root)
+        boutons.pack(pady=10)
+
+        ttk.Button(
+            boutons, text="Ouvrir un fichier",
+            command=self.ouvrir
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            boutons, text="Enregistrer",
+            command=self.enregistrer
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            boutons, text="Supprimer le bilan sélectionné",
+            command=self.supprimer
+        ).pack(side="left", padx=5)
+
+        self.statut = ttk.Label(self.root, text="Aucun fichier ouvert")
+        self.statut.pack(pady=5)
+
+    def actualiser(self):
+        for element in self.tableau.get_children():
+            self.tableau.delete(element)
+
+        for bilan in self.bilans:
+            valeurs = [bilan.get(c, "") for c in CHAMPS]
+            self.tableau.insert("", "end", values=valeurs)
+
+    def ajouter(self):
+        bilan = {
+            champ: self.entrees[champ].get().strip()
+            for champ in CHAMPS
+        }
+
+        if not bilan["Date"]:
+            messagebox.showwarning(
+                "Date manquante", "Merci de renseigner la date."
+            )
+            return
+
+        self.bilans.append(bilan)
+        self.bilans.sort(key=lambda b: b.get("Date", ""))
+        self.actualiser()
+
+        for entree in self.entrees.values():
+            entree.delete(0, tk.END)
+
+    def ouvrir(self):
+        chemin = filedialog.askopenfilename(
+            title="Ouvrir les bilans",
+            filetypes=[("Fichiers JSON", "*.json")]
+        )
+
+        if not chemin:
+            return
 
         try:
-            with open(chemins[0], "r", encoding="utf-8") as fichier:
+            with open(chemin, "r", encoding="utf-8") as fichier:
                 donnees = json.load(fichier)
 
             if not isinstance(donnees, list):
                 raise ValueError("Format incorrect")
 
-            self.fichier = chemins[0]
-            return donnees
+            self.bilans = donnees
+            self.fichier = chemin
+            self.actualiser()
+            self.statut.config(text="Fichier ouvert : " + os.path.basename(chemin))
 
-        except Exception:
-            return {"erreur": "Impossible de lire ce fichier JSON."}
+        except Exception as erreur:
+            messagebox.showerror("Erreur", str(erreur))
 
-    def enregistrer(self, bilans):
+    def enregistrer(self):
         if not self.fichier:
-            chemins = self.window.create_file_dialog(
-                webview.SAVE_DIALOG,
-                save_filename="laboratoire.json",
-                file_types=("Fichiers JSON (*.json)",)
+            self.fichier = filedialog.asksaveasfilename(
+                title="Enregistrer les bilans",
+                defaultextension=".json",
+                initialfile="laboratoire.json",
+                filetypes=[("Fichiers JSON", "*.json")]
             )
 
-            if not chemins:
-                return False
-
-            self.fichier = chemins
+        if not self.fichier:
+            return
 
         try:
             with open(self.fichier, "w", encoding="utf-8") as fichier:
-                json.dump(bilans, fichier, ensure_ascii=False, indent=2)
+                json.dump(
+                    self.bilans, fichier,
+                    ensure_ascii=False, indent=2
+                )
 
-            return True
+            self.statut.config(text="Bilans enregistrés sur votre PC.")
+        except Exception as erreur:
+            messagebox.showerror("Erreur", str(erreur))
 
-        except Exception:
-            return False
+    def supprimer(self):
+        selection = self.tableau.selection()
+
+        if not selection:
+            messagebox.showinfo(
+                "Sélection", "Sélectionnez d'abord un bilan."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmation", "Supprimer le bilan sélectionné ?"
+        ):
+            return
+
+        index = self.tableau.index(selection[0])
+        del self.bilans[index]
+        self.actualiser()
 
 
-api = API()
-
-fenetre = webview.create_window(
-    "Mon suivi personnel - Laboratoire",
-    chemin_fichier("index.html"),
-    width=1100,
-    height=850,
-    js_api=api
-)
-
-api.window = fenetre
-
-webview.start()
+if __name__ == "__main__":
+    fenetre = tk.Tk()
+    application = Application(fenetre)
+    fenetre.mainloop()
