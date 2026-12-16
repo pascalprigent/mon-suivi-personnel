@@ -728,6 +728,14 @@ class Application:
                 self.trier_bilans()
                 self.actualiser()
 
+                # Aller directement au bilan le plus récent.
+                # Le focus est placé dessus sans activer sa modification.
+                if self.bilans:
+                    dernier_index = len(self.bilans) - 1
+                    dernier_id = str(dernier_index)
+                    self.tableau.see(dernier_id)
+                    self.tableau.focus(dernier_id)
+
                 self.statut.config(
                     text="Fichier chargé : "
                     + os.path.basename(chemin)
@@ -836,12 +844,8 @@ class Application:
 
         try:
             from matplotlib.figure import Figure
-            from matplotlib.backends.backend_tkagg import (
-                FigureCanvasTkAgg,
-                NavigationToolbar2Tk
-            )
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
             import matplotlib.dates as mdates
-            import matplotlib
 
         except Exception as erreur:
             messagebox.showerror(
@@ -903,7 +907,6 @@ class Application:
 
         nombre_courbes = 0
 
-        # Couleurs des courbes : LDL en rouge, CHL en orange.
         couleurs_courbes = {
             "HG": "#1f77b4",
             "LDL": "#ff0000",
@@ -983,6 +986,7 @@ class Application:
             top=marges["haut"]
         )
 
+        # Barre supérieure : seul le bouton Marges est conservé.
         cadre_commandes = tk.Frame(
             fenetre,
             bg="#cfe8fb"
@@ -998,108 +1002,6 @@ class Application:
             figure,
             master=fenetre
         )
-
-        class BarreOutilsFrancaise(NavigationToolbar2Tk):
-            toolitems = (
-                ("Accueil", "Vue initiale", "home", "home"),
-                ("Précédent", "Vue précédente", "back", "back"),
-                ("Suivant", "Vue suivante", "forward", "forward"),
-                (None, None, None, None),
-                ("Déplacer", "Déplacer le graphique", "move", "pan"),
-                ("Zoom", "Agrandir une zone", "zoom_to_rect", "zoom"),
-                ("Enregistrer", "Enregistrer le graphique", "filesave", "save_figure"),
-            )
-
-        barre = BarreOutilsFrancaise(
-            canvas,
-            cadre_commandes,
-            pack_toolbar=False
-        )
-        barre.configure(background="#cfe8fb")
-        barre.pack(side="right", padx=5)
-        barre.update()
-
-        barre.images_personnalisees = []
-
-        fichiers_icones = [
-            "home",
-            "back",
-            "forward",
-            "move",
-            "zoom_to_rect",
-            "filesave"
-        ]
-
-        chemin_icones = os.path.join(
-            matplotlib.get_data_path(),
-            "images"
-        )
-
-        boutons_outils = [
-            enfant for enfant in barre.winfo_children()
-            if isinstance(enfant, tk.Button)
-        ]
-
-        for bouton, nom_icone in zip(
-            boutons_outils, fichiers_icones
-        ):
-            try:
-                chemin_icone = os.path.join(
-                    chemin_icones, nom_icone + ".png"
-                )
-
-                image = Image.open(
-                    chemin_icone
-                ).convert("RGBA")
-
-                image = image.resize(
-                    (20, 20),
-                    Image.Resampling.LANCZOS
-                )
-
-                pixels = image.load()
-
-                for py in range(image.height):
-                    for px in range(image.width):
-                        rouge, vert, bleu, alpha = pixels[px, py]
-
-                        if alpha > 0:
-                            pixels[px, py] = (
-                                20, 58, 92, alpha
-                            )
-
-                icone = ImageTk.PhotoImage(image)
-                barre.images_personnalisees.append(icone)
-
-                bouton.configure(
-                    image=icone,
-                    background="#cfe8fb",
-                    activebackground="#b9dcf5",
-                    relief="flat",
-                    borderwidth=0,
-                    padx=3,
-                    pady=3
-                )
-
-            except Exception:
-                try:
-                    bouton.configure(
-                        background="#cfe8fb",
-                        activebackground="#b9dcf5",
-                        relief="flat"
-                    )
-                except tk.TclError:
-                    pass
-
-        for enfant in barre.winfo_children():
-            try:
-                enfant.configure(
-                    background="#cfe8fb",
-                    activebackground="#b9dcf5",
-                    relief="flat"
-                )
-            except tk.TclError:
-                pass
 
         def regler_marges():
             dialogue = tk.Toplevel(fenetre)
