@@ -180,7 +180,6 @@ class Application:
         self.enregistrer_parametres()
 
     def creer_interface(self):
-        # Configuration du thème et des couleurs
         style = ttk.Style()
 
         try:
@@ -188,15 +187,9 @@ class Application:
         except tk.TclError:
             pass
 
-        # Fonds blancs pour le formulaire et l'historique
-        style.configure(
-            "Blanc.TFrame",
-            background="white"
-        )
-        style.configure(
-            "Blanc.TLabelframe",
-            background="white"
-        )
+        # Fonds blancs pour les zones de l'accueil
+        style.configure("Blanc.TFrame", background="white")
+        style.configure("Blanc.TLabelframe", background="white")
         style.configure(
             "Blanc.TLabelframe.Label",
             background="white",
@@ -214,6 +207,7 @@ class Application:
             foreground="#202020"
         )
 
+        # Boutons bleus du formulaire
         style.configure(
             "Bleu.TButton",
             background="#dceeff",
@@ -228,6 +222,49 @@ class Application:
                 ("pressed", "#afd7f5")
             ],
             foreground=[("disabled", "#8a9aa8")]
+        )
+
+        # Boutons blancs avec texte bleu pour la barre du bas
+        style.configure(
+            "ActionBlanche.TButton",
+            background="white",
+            foreground="#145a8d",
+            padding=(8, 7),
+            font=("Segoe UI", 9, "bold"),
+            bordercolor="#e8e8e8",
+            lightcolor="white",
+            darkcolor="white",
+            relief="flat"
+        )
+        style.map(
+            "ActionBlanche.TButton",
+            background=[
+                ("active", "#f3f8fc"),
+                ("pressed", "#eaf4fc")
+            ],
+            foreground=[
+                ("active", "#145a8d"),
+                ("pressed", "#145a8d")
+            ]
+        )
+
+        # Barre de défilement très claire
+        style.configure(
+            "Clair.Vertical.TScrollbar",
+            background="#f5f5f5",
+            troughcolor="#fcfcfc",
+            bordercolor="#fcfcfc",
+            arrowcolor="#d8d8d8",
+            lightcolor="#f5f5f5",
+            darkcolor="#f5f5f5",
+            relief="flat"
+        )
+        style.map(
+            "Clair.Vertical.TScrollbar",
+            background=[
+                ("active", "#eeeeee"),
+                ("pressed", "#e5e5e5")
+            ]
         )
 
         self.afficher_banniere()
@@ -340,7 +377,8 @@ class Application:
         barre_defilement = ttk.Scrollbar(
             cadre,
             orient="vertical",
-            command=self.tableau.yview
+            command=self.tableau.yview,
+            style="Clair.Vertical.TScrollbar"
         )
         self.tableau.configure(
             yscrollcommand=barre_defilement.set
@@ -354,7 +392,7 @@ class Application:
             self.charger_bilan_a_modifier
         )
 
-        # Barre des boutons
+        # Barre des cinq boutons du bas sur fond blanc
         boutons = ttk.Frame(
             self.root,
             style="Blanc.TFrame"
@@ -377,7 +415,8 @@ class Application:
                 text=texte,
                 image=self.icones_boutons[cle],
                 compound="left",
-                command=commande
+                command=commande,
+                style="ActionBlanche.TButton"
             ).pack(
                 side="left",
                 fill="x",
@@ -780,7 +819,6 @@ class Application:
                 NavigationToolbar2Tk
             )
             import matplotlib.dates as mdates
-            from matplotlib.ticker import FuncFormatter
 
         except Exception as erreur:
             messagebox.showerror(
@@ -859,7 +897,7 @@ class Application:
                     valeurs_x,
                     valeurs_y,
                     marker="o",
-                    markersize=3,
+                    markersize=5,
                     linewidth=2,
                     label=champ
                 )
@@ -876,35 +914,22 @@ class Application:
         axe.set_title(
             "Évolution des résultats du laboratoire"
         )
-        axe.set_xlabel("Trimestres")
+        axe.set_xlabel("Années")
         axe.set_ylabel("Valeurs")
 
-        # Une graduation par trimestre
+        # Une graduation par année
         axe.xaxis.set_major_locator(
-            mdates.MonthLocator(
-                bymonth=[1, 4, 7, 10]
-            )
+            mdates.YearLocator()
         )
-
-        def formater_trimestre(numero_date, position):
-            date = mdates.num2date(numero_date)
-            trimestre = (date.month - 1) // 3 + 1
-            return f"T{trimestre} {date.year}"
-
         axe.xaxis.set_major_formatter(
-            FuncFormatter(formater_trimestre)
+            mdates.DateFormatter("%Y")
         )
 
-        # Libellés inclinés à 45 degrés pour éviter les chevauchements
         axe.tick_params(
             axis="x",
-            labelsize=8,
-            rotation=45
+            labelsize=9,
+            rotation=0
         )
-
-        for etiquette in axe.get_xticklabels():
-            etiquette.set_horizontalalignment("right")
-
         axe.tick_params(axis="y", labelsize=9)
         axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
@@ -913,18 +938,12 @@ class Application:
         marges = {
             "gauche": 0.10,
             "droite": 0.95,
-            "bas": 0.27,
+            "bas": 0.20,
             "haut": 0.90
         }
 
         marges.update(
             self.parametres.get("marges_graphique", {})
-        )
-
-        # La marge basse doit être suffisante pour les dates inclinées
-        marges["bas"] = max(
-            marges.get("bas", 0.27),
-            0.27
         )
 
         figure.subplots_adjust(
@@ -934,7 +953,11 @@ class Application:
             top=marges["haut"]
         )
 
-        cadre_commandes = ttk.Frame(fenetre)
+        # Barre supérieure bleu clair
+        cadre_commandes = tk.Frame(
+            fenetre,
+            bg="#cfe8fb"
+        )
         cadre_commandes.pack(
             side="top",
             fill="x",
@@ -963,8 +986,20 @@ class Application:
             cadre_commandes,
             pack_toolbar=False
         )
+        barre.configure(background="#cfe8fb")
         barre.pack(side="right", padx=5)
         barre.update()
+
+        # Harmonisation du fond des boutons de la barre d'outils
+        for enfant in barre.winfo_children():
+            try:
+                enfant.configure(
+                    background="#cfe8fb",
+                    activebackground="#b9dcf5",
+                    relief="flat"
+                )
+            except tk.TclError:
+                pass
 
         def regler_marges():
             dialogue = tk.Toplevel(fenetre)
@@ -1071,13 +1106,38 @@ class Application:
                 pady=12
             )
 
+        # Bouton blanc avec le même texte bleu que "Ajouter le bilan"
+        style_graphique = ttk.Style()
+        style_graphique.configure(
+            "MargesBlanc.TButton",
+            background="white",
+            foreground="#145a8d",
+            padding=(12, 7),
+            font=("Segoe UI", 10, "bold"),
+            bordercolor="#e8e8e8",
+            relief="flat"
+        )
+        style_graphique.map(
+            "MargesBlanc.TButton",
+            background=[
+                ("active", "#f3f8fc"),
+                ("pressed", "#eaf4fc")
+            ],
+            foreground=[
+                ("active", "#145a8d"),
+                ("pressed", "#145a8d")
+            ]
+        )
+
         ttk.Button(
             cadre_commandes,
             text="Régler les marges",
-            command=regler_marges
+            command=regler_marges,
+            style="MargesBlanc.TButton"
         ).pack(
             side="left",
-            padx=5
+            padx=5,
+            pady=4
         )
 
         canvas.draw()
