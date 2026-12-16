@@ -187,7 +187,6 @@ class Application:
         except tk.TclError:
             pass
 
-        # Fonds blancs pour les zones de l'accueil
         style.configure("Blanc.TFrame", background="white")
         style.configure("Blanc.TLabelframe", background="white")
         style.configure(
@@ -207,7 +206,6 @@ class Application:
             foreground="#202020"
         )
 
-        # Boutons bleus du formulaire
         style.configure(
             "Bleu.TButton",
             background="#dceeff",
@@ -224,7 +222,6 @@ class Application:
             foreground=[("disabled", "#8a9aa8")]
         )
 
-        # Boutons blancs avec texte bleu pour la barre du bas
         style.configure(
             "ActionBlanche.TButton",
             background="white",
@@ -248,7 +245,6 @@ class Application:
             ]
         )
 
-        # Barre de défilement très claire
         style.configure(
             "Clair.Vertical.TScrollbar",
             background="#f5f5f5",
@@ -278,19 +274,35 @@ class Application:
         )
         formulaire.pack(fill="x", padx=10, pady=5)
 
+        # Les sept colonnes ont la même largeur que celles de l'historique.
         for colonne, champ in enumerate(CHAMPS):
+            formulaire.grid_columnconfigure(colonne, weight=1, uniform="champs")
+
             ttk.Label(
                 formulaire,
                 text=champ,
-                style="Blanc.TLabel"
-            ).grid(row=0, column=colonne, padx=5, pady=5)
+                style="Blanc.TLabel",
+                anchor="center"
+            ).grid(
+                row=0,
+                column=colonne,
+                padx=5,
+                pady=5,
+                sticky="ew"
+            )
 
             entree = ttk.Entry(
                 formulaire,
                 width=14,
                 style="Blanc.TEntry"
             )
-            entree.grid(row=1, column=colonne, padx=5, pady=5)
+            entree.grid(
+                row=1,
+                column=colonne,
+                padx=5,
+                pady=5,
+                sticky="ew"
+            )
             self.entrees[champ] = entree
 
         for index, champ in enumerate(CHAMPS):
@@ -371,7 +383,11 @@ class Application:
         for champ in CHAMPS:
             self.tableau.heading(champ.lower(), text=champ)
             self.tableau.column(
-                champ.lower(), width=120, anchor="center"
+                champ.lower(),
+                width=120,
+                minwidth=60,
+                anchor="center",
+                stretch=True
             )
 
         barre_defilement = ttk.Scrollbar(
@@ -416,7 +432,8 @@ class Application:
                 image=self.icones_boutons[cle],
                 compound="left",
                 command=commande,
-                style="ActionBlanche.TButton"
+                style="ActionBlanche.TButton",
+                takefocus=False
             ).pack(
                 side="left",
                 fill="x",
@@ -911,11 +928,10 @@ class Application:
             )
             return
 
-        axe.set_title(
-            "Évolution"
-        )
+        axe.set_title("Évolution")
         axe.set_xlabel("")
         axe.set_ylabel("")
+
         # Une graduation par année
         axe.xaxis.set_major_locator(
             mdates.YearLocator()
@@ -924,11 +940,17 @@ class Application:
             mdates.DateFormatter("%Y")
         )
 
+        # Années inclinées à 45 degrés
         axe.tick_params(
             axis="x",
             labelsize=9,
-            rotation=0
+            rotation=45
         )
+
+        for etiquette in axe.get_xticklabels():
+            etiquette.set_rotation(45)
+            etiquette.set_horizontalalignment("right")
+
         axe.tick_params(axis="y", labelsize=9)
         axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
@@ -937,7 +959,7 @@ class Application:
         marges = {
             "gauche": 0.10,
             "droite": 0.95,
-            "bas": 0.20,
+            "bas": 0.25,
             "haut": 0.90
         }
 
