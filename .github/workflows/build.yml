@@ -26,11 +26,11 @@ jobs:
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
-          pip install pyinstaller matplotlib
+          pip install pyinstaller matplotlib pillow
 
       - name: Compiler le programme
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --collect-all matplotlib application.py
+          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --collect-all matplotlib --add-data "banniere_laboratoire.png;." application.py
 
       - name: Publier le dossier du programme
         uses: actions/upload-artifact@v4
