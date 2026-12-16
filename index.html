@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mon suivi personnel - Laboratoire</title>
+
 <style>
 body {
   font-family: Arial, sans-serif;
@@ -57,6 +58,7 @@ th { background: #e7eef3; }
 .note { color: #555; font-size: 0.9em; }
 </style>
 </head>
+
 <body>
 
 <h1>Mon suivi personnel</h1>
@@ -65,67 +67,84 @@ th { background: #e7eef3; }
 <section>
   <h3>Gestion du fichier sur mon PC</h3>
   <p>Choisis un fichier JSON pour enregistrer ou retrouver tes bilans.</p>
+
   <button id="openFile" class="secondary">Ouvrir mon fichier</button>
   <button id="saveFile">Enregistrer sur mon PC</button>
+
   <p id="fileStatus" class="status">Aucun fichier ouvert.</p>
-  <p class="note">Conserve une copie de sauvegarde de ton fichier. Les résultats ne sont pas envoyés sur GitHub.</p>
+  <p class="note">Tes résultats restent sur ton ordinateur et ne sont pas envoyés sur GitHub.</p>
 </section>
 
 <section>
   <h3>Ajouter un bilan</h3>
+
   <form id="labForm">
     <label>Date
       <input type="date" id="date" required>
     </label>
+
     <label>HG
       <input type="number" step="any" id="hg">
     </label>
+
     <label>TGO
       <input type="number" step="any" id="tgo">
     </label>
+
     <label>TGP
       <input type="number" step="any" id="tgp">
     </label>
+
     <label>GGT
       <input type="number" step="any" id="ggt">
     </label>
+
     <label>LDL
       <input type="number" step="any" id="ldl">
     </label>
+
     <label>CHL
       <input type="number" step="any" id="chl">
     </label>
+
     <button type="submit">Ajouter au tableau</button>
   </form>
 </section>
 
 <section>
   <h3>Historique des bilans</h3>
+
   <div style="overflow-x:auto">
     <table>
       <thead>
         <tr>
-          <th>Date</th><th>HG</th><th>TGO</th><th>TGP</th>
-          <th>GGT</th><th>LDL</th><th>CHL</th><th>Action</th>
+          <th>Date</th>
+          <th>HG</th>
+          <th>TGO</th>
+          <th>TGP</th>
+          <th>GGT</th>
+          <th>LDL</th>
+          <th>CHL</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody id="labTable"></tbody>
     </table>
   </div>
+
   <p id="emptyMessage">Aucun bilan enregistré pour le moment.</p>
 </section>
 
 <script>
 let bilans = [];
-let fileHandle = null;
-
 const fields = ["hg", "tgo", "tgp", "ggt", "ldl", "chl"];
 
 function render() {
   const tbody = document.getElementById("labTable");
   tbody.replaceChildren();
 
-  document.getElementById("emptyMessage").hidden = bilans.length > 0;
+  document.getElementById("emptyMessage").hidden =
+    bilans.length > 0;
 
   bilans.forEach((bilan, index) => {
     const tr = document.createElement("tr");
@@ -138,15 +157,18 @@ function render() {
 
     const action = document.createElement("td");
     const btn = document.createElement("button");
+
     btn.textContent = "Supprimer";
     btn.className = "delete";
     btn.type = "button";
+
     btn.addEventListener("click", () => {
       if (confirm("Supprimer ce bilan ?")) {
         bilans.splice(index, 1);
         render();
       }
     });
+
     action.appendChild(btn);
     tr.appendChild(action);
     tbody.appendChild(tr);
@@ -172,70 +194,48 @@ document.getElementById("labForm").addEventListener("submit", event => {
   render();
 });
 
-document.getElementById("openFile").addEventListener("click", async () => {
-  try {
-    if (!window.showOpenFilePicker) {
-      alert("Cette fonction nécessite un navigateur compatible, par exemple Chrome ou Edge.");
-      return;
+function connecterProgrammeWindows() {
+  document.getElementById("openFile").addEventListener("click", async () => {
+    try {
+      const resultat = await window.pywebview.api.ouvrir_fichier();
+
+      if (resultat === null) return;
+
+      if (!Array.isArray(resultat)) {
+        throw new Error("Fichier incorrect");
+      }
+
+      bilans = resultat;
+      render();
+
+      document.getElementById("fileStatus").textContent =
+        "Fichier ouvert avec succès.";
+    } catch (error) {
+      alert("Impossible d'ouvrir le fichier.");
     }
+  });
 
-    const [handle] = await window.showOpenFilePicker({
-      types: [{
-        description: "Fichier de données JSON",
-        accept: {"application/json": [".json"]}
-      }]
-    });
+  document.getElementById("saveFile").addEventListener("click", async () => {
+    try {
+      const resultat = await window.pywebview.api.enregistrer(bilans);
 
-    const file = await handle.getFile();
-    const contenu = JSON.parse(await file.text());
-
-    if (!Array.isArray(contenu)) {
-      throw new Error("Format de fichier incorrect.");
-    }
-
-    bilans = contenu;
-    fileHandle = handle;
-    render();
-    document.getElementById("fileStatus").textContent =
-      "Fichier ouvert : " + file.name;
-  } catch (error) {
-    if (error.name !== "AbortError") {
-      alert("Impossible d'ouvrir ce fichier. Vérifie son contenu.");
-    }
-  }
-});
-
-document.getElementById("saveFile").addEventListener("click", async () => {
-  try {
-    if (!window.showSaveFilePicker) {
-      alert("Cette fonction nécessite Chrome ou Edge sur ordinateur.");
-      return;
-    }
-
-    if (!fileHandle) {
-      fileHandle = await window.showSaveFilePicker({
-        suggestedName: "laboratoire.json",
-        types: [{
-          description: "Fichier de données JSON",
-          accept: {"application/json": [".json"]}
-        }]
-      });
-    }
-
-    const writable = await fileHandle.createWritable();
-    await writable.write(JSON.stringify(bilans, null, 2));
-    await writable.close();
-
-    document.getElementById("fileStatus").textContent =
-      "Enregistré sur ton PC : laboratoire.json";
-  } catch (error) {
-    if (error.name !== "AbortError") {
+      if (resultat) {
+        document.getElementById("fileStatus").textContent =
+          "Bilans enregistrés sur ton PC.";
+      } else {
+        document.getElementById("fileStatus").textContent =
+          "Enregistrement annulé ou impossible.";
+      }
+    } catch (error) {
       alert("L'enregistrement a échoué.");
     }
-  }
-});
+  });
+}
+
+window.addEventListener("pywebviewready", connecterProgrammeWindows);
 
 render();
 </script>
+
 </body>
 </html>
