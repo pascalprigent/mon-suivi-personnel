@@ -35,7 +35,7 @@ FICHIER_PARAMETRES = os.path.join(dossier_application(), "parametres.json")
 class Application:
     def __init__(self, root):
         self.root = root
-        self.root.title("Mon suivi personnel - Laboratoire")
+        self.root.title("Laboratoire")
         self.root.geometry("1100x780")
         self.root.minsize(950, 700)
         self.root.configure(bg="white")
@@ -100,7 +100,7 @@ class Application:
 
             tk.Label(
                 cadre,
-                text="MON SUIVI PERSONNEL - LABORATOIRE",
+                text="LABORATOIRE",
                 font=("Segoe UI", 19, "bold"),
                 fg="#1769aa",
                 bg="#eaf4fc"
@@ -276,7 +276,9 @@ class Application:
 
         # Les sept colonnes ont la même largeur que celles de l'historique.
         for colonne, champ in enumerate(CHAMPS):
-            formulaire.grid_columnconfigure(colonne, weight=1, uniform="champs")
+            formulaire.grid_columnconfigure(
+                colonne, weight=1, uniform="champs"
+            )
 
             ttk.Label(
                 formulaire,
@@ -836,6 +838,7 @@ class Application:
                 NavigationToolbar2Tk
             )
             import matplotlib.dates as mdates
+            import matplotlib
 
         except Exception as erreur:
             messagebox.showerror(
@@ -910,11 +913,10 @@ class Application:
                     valeurs_y.append(valeur)
 
             if valeurs_y:
+                # Courbe sans marqueurs ronds
                 axe.plot(
                     valeurs_x,
                     valeurs_y,
-                    marker="o",
-                    markersize=5,
                     linewidth=2,
                     label=champ
                 )
@@ -932,7 +934,6 @@ class Application:
         axe.set_xlabel("")
         axe.set_ylabel("")
 
-        # Une graduation par année
         axe.xaxis.set_major_locator(
             mdates.YearLocator()
         )
@@ -1011,7 +1012,80 @@ class Application:
         barre.pack(side="right", padx=5)
         barre.update()
 
-        # Harmonisation du fond des boutons de la barre d'outils
+        # Icônes légèrement réduites et recolorées en bleu foncé
+        barre.images_personnalisees = []
+
+        fichiers_icones = [
+            "home",
+            "back",
+            "forward",
+            "move",
+            "zoom",
+            "filesave"
+        ]
+
+        chemin_icones = os.path.join(
+            matplotlib.get_data_path(),
+            "images"
+        )
+
+        boutons_outils = [
+            enfant for enfant in barre.winfo_children()
+            if isinstance(enfant, tk.Button)
+        ]
+
+        for bouton, nom_icone in zip(
+            boutons_outils, fichiers_icones
+        ):
+            try:
+                chemin_icone = os.path.join(
+                    chemin_icones, nom_icone + ".png"
+                )
+
+                image = Image.open(
+                    chemin_icone
+                ).convert("RGBA")
+
+                image = image.resize(
+                    (20, 20),
+                    Image.Resampling.LANCZOS
+                )
+
+                pixels = image.load()
+
+                for py in range(image.height):
+                    for px in range(image.width):
+                        rouge, vert, bleu, alpha = pixels[px, py]
+
+                        if alpha > 0:
+                            pixels[px, py] = (
+                                20, 58, 92, alpha
+                            )
+
+                icone = ImageTk.PhotoImage(image)
+                barre.images_personnalisees.append(icone)
+
+                bouton.configure(
+                    image=icone,
+                    background="#cfe8fb",
+                    activebackground="#b9dcf5",
+                    relief="flat",
+                    borderwidth=0,
+                    padx=3,
+                    pady=3
+                )
+
+            except Exception:
+                try:
+                    bouton.configure(
+                        background="#cfe8fb",
+                        activebackground="#b9dcf5",
+                        relief="flat"
+                    )
+                except tk.TclError:
+                    pass
+
+        # Harmonisation du fond des autres éléments de la barre
         for enfant in barre.winfo_children():
             try:
                 enfant.configure(
