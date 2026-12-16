@@ -3,8 +3,23 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
 import os
+import sys
 
 CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
+
+
+def dossier_application():
+    dossier = os.getenv("APPDATA")
+    if not dossier:
+        dossier = os.path.expanduser("~")
+    dossier = os.path.join(dossier, "MonSuiviPersonnel")
+    os.makedirs(dossier, exist_ok=True)
+    return dossier
+
+
+FICHIER_PARAMETRES = os.path.join(
+    dossier_application(), "parametres.json"
+)
 
 
 class Application:
@@ -12,10 +27,13 @@ class Application:
         self.root = root
         self.root.title("Mon suivi personnel - Laboratoire")
         self.root.geometry("950x600")
+
         self.bilans = []
         self.fichier = None
         self.entrees = {}
+
         self.creer_interface()
+        self.charger_dernier_fichier()
 
     def creer_interface(self):
         formulaire = ttk.LabelFrame(
@@ -31,7 +49,6 @@ class Application:
             entree.grid(row=1, column=colonne, padx=5, pady=5)
             self.entrees[champ] = entree
 
-        # Gestion de la touche ENTREE
         for index, champ in enumerate(CHAMPS):
             if index < len(CHAMPS) - 1:
                 suivant = CHAMPS[index + 1]
@@ -41,8 +58,7 @@ class Application:
                 )
             else:
                 self.entrees[champ].bind(
-                    "<Return>",
-                    lambda event: self.ajouter()
+                    "<Return>", lambda event: self.ajouter()
                 )
 
         ttk.Button(
@@ -62,7 +78,9 @@ class Application:
 
         for champ in CHAMPS:
             self.tableau.heading(champ.lower(), text=champ)
-            self.tableau.column(champ.lower(), width=110, anchor="center")
+            self.tableau.column(
+                champ.lower(), width=110, anchor="center"
+            )
 
         self.tableau.pack(fill="both", expand=True)
 
@@ -84,8 +102,41 @@ class Application:
             command=self.supprimer
         ).pack(side="left", padx=5)
 
-        self.statut = ttk.Label(self.root, text="Aucun fichier ouvert")
+        self.statut = ttk.Label(
+            self.root, text="Aucun fichier ouvert"
+        )
         self.statut.pack(pady=5)
+
+    def memoriser_fichier(self):
+        try:
+            with open(FICHIER_PARAMETRES, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"dernier_fichier": self.fichier},
+                    f, ensure_ascii=False, indent=2
+                )
+        except Exception:
+            pass
+
+    def charger_dernier_fichier(self):
+        try:
+            with open(FICHIER_PARAMETRES, "r", encoding="utf-8") as f:
+                parametres = json.load(f)
+
+            chemin = parametres.get("dernier_fichier")
+
+            if chemin and os.path.isfile(chemin):
+                with open(chemin, "r", encoding="utf-8") as f:
+                    donnees = json.load(f)
+
+                if isinstance(donnees, list):
+                    self.bilans = donnees
+                    self.fichier = chemin
+                    self.actualiser()
+                    self.statut.config(
+                        text="Fichier chargé : " + os.path.basename(chemin)
+                    )
+        except Exception:
+            pass
 
     def focus_champ(self, nom):
         self.entrees[nom].focus_set()
@@ -127,20 +178,26 @@ class Application:
             title="Ouvrir les bilans",
             filetypes=[("Fichiers JSON", "*.json")]
         )
+
         if not chemin:
             return
 
         try:
-            with open(chemin, "r", encoding="utf-8") as fichier:
-                donnees = json.load(fichier)
+            with open(chemin, "r", encoding="utf-8") as f:
+                donnees = json.load(f)
+
             if not isinstance(donnees, list):
                 raise ValueError("Format incorrect")
+
             self.bilans = donnees
             self.fichier = chemin
             self.actualiser()
+            self.memoriser_fichier()
+
             self.statut.config(
                 text="Fichier ouvert : " + os.path.basename(chemin)
             )
+
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
 
@@ -152,22 +209,30 @@ class Application:
                 initialfile="laboratoire.json",
                 filetypes=[("Fichiers JSON", "*.json")]
             )
+
             if not chemin:
                 return
+
             self.fichier = chemin
 
         try:
-            with open(self.fichier, "w", encoding="utf-8") as fichier:
+            with open(self.fichier, "w", encoding="utf-8") as f:
                 json.dump(
-                    self.bilans, fichier,
+                    self.bilans, f,
                     ensure_ascii=False, indent=2
                 )
-            self.statut.config(text="Bilans enregistrés sur votre PC.")
+
+            self.memoriser_fichier()
+            self.statut.config(
+                text="Bilans enregistrés sur votre PC."
+            )
+
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
 
     def supprimer(self):
         selection = self.tableau.selection()
+
         if not selection:
             messagebox.showinfo(
                 "Sélection", "Sélectionnez d'abord un bilan."
