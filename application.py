@@ -61,7 +61,7 @@ class Application:
         hauteur_ecran = self.root.winfo_screenheight()
 
         position_x = (largeur_ecran - largeur) // 2
-        position_y = (hauteur_ecran - hauteur) // 2
+        position_y = max(0, (hauteur_ecran - hauteur) // 2 - 30)
 
         self.root.geometry(
             f"{largeur}x{hauteur}+{position_x}+{position_y}"
