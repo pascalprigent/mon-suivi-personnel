@@ -1,0 +1,39 @@
+
+name: Compiler Mon suivi personnel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Recuperer les fichiers
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer les outils
+        run: |
+          python -m pip install --upgrade pip
+          pip install pywebview pyinstaller pythonnet
+
+      - name: Compiler le programme
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name MonSuiviPersonnel --add-data "index.html;." --collect-all webview --collect-all clr_loader --collect-all pythonnet application.py
+
+      - name: Publier le fichier EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MonSuiviPersonnel-Windows
+          path: dist/MonSuiviPersonnel.exe
