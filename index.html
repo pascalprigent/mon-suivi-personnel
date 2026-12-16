@@ -2,207 +2,239 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mon suivi personnel</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f3f5f8;
-      margin: 0;
-      padding: 20px;
-      color: #263445;
-    }
-    header {
-      background: #234b70;
-      color: white;
-      padding: 22px;
-      border-radius: 12px;
-      margin-bottom: 20px;
-    }
-    .card {
-      background: white;
-      padding: 20px;
-      border-radius: 12px;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 8px #0000000d;
-    }
-    .fields {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 12px;
-    }
-    label {
-      display: block;
-      font-weight: bold;
-      margin-bottom: 6px;
-    }
-    input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 10px;
-      border: 1px solid #ccd5df;
-      border-radius: 6px;
-    }
-    button {
-      background: #234b70;
-      color: white;
-      border: 0;
-      border-radius: 6px;
-      padding: 11px 18px;
-      cursor: pointer;
-      margin-top: 15px;
-    }
-    .table-container { overflow-x: auto; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 650px;
-    }
-    th, td {
-      padding: 11px;
-      border-bottom: 1px solid #ddd;
-      text-align: center;
-    }
-    th { background: #eaf0f6; }
-    .delete { background: #a63d40; margin: 0; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon suivi personnel - Laboratoire</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  max-width: 1100px;
+  margin: 30px auto;
+  padding: 0 16px;
+  background: #f4f6f8;
+  color: #222;
+}
+h1 { color: #245477; }
+section {
+  background: white;
+  padding: 20px;
+  margin: 18px 0;
+  border-radius: 10px;
+}
+label { display: block; margin-top: 12px; }
+input {
+  padding: 9px;
+  margin-top: 5px;
+  width: 100%;
+  max-width: 300px;
+  box-sizing: border-box;
+}
+button {
+  padding: 10px 16px;
+  margin: 12px 8px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: #245477;
+  color: white;
+  cursor: pointer;
+}
+button.secondary { background: #586875; }
+button.delete { background: #a83232; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 15px;
+  background: white;
+}
+th, td {
+  border: 1px solid #ddd;
+  padding: 9px;
+  text-align: center;
+}
+th { background: #e7eef3; }
+.status { color: #245477; font-weight: bold; }
+.note { color: #555; font-size: 0.9em; }
+</style>
 </head>
 <body>
 
-<header>
-  <h1>Mon suivi personnel</h1>
-  <p>Gestion de mes informations</p>
-</header>
+<h1>Mon suivi personnel</h1>
+<h2>Laboratoire</h2>
 
-<section class="card">
-  <h2>Laboratoire</h2>
-  <h3>Saisir un nouveau bilan</h3>
+<section>
+  <h3>Gestion du fichier sur mon PC</h3>
+  <p>Choisis un fichier JSON pour enregistrer ou retrouver tes bilans.</p>
+  <button id="openFile" class="secondary">Ouvrir mon fichier</button>
+  <button id="saveFile">Enregistrer sur mon PC</button>
+  <p id="fileStatus" class="status">Aucun fichier ouvert.</p>
+  <p class="note">Conserve une copie de sauvegarde de ton fichier. Les résultats ne sont pas envoyés sur GitHub.</p>
+</section>
 
+<section>
+  <h3>Ajouter un bilan</h3>
   <form id="labForm">
-    <div class="fields">
-      <div>
-        <label for="date">Date</label>
-        <input type="date" id="date" required>
-      </div>
-      <div>
-        <label for="hg">HG</label>
-        <input type="number" step="any" id="hg">
-      </div>
-      <div>
-        <label for="tgo">TGO</label>
-        <input type="number" step="any" id="tgo">
-      </div>
-      <div>
-        <label for="tgp">TGP</label>
-        <input type="number" step="any" id="tgp">
-      </div>
-      <div>
-        <label for="ggt">GGT</label>
-        <input type="number" step="any" id="ggt">
-      </div>
-      <div>
-        <label for="ldl">LDL</label>
-        <input type="number" step="any" id="ldl">
-      </div>
-      <div>
-        <label for="chl">CHL</label>
-        <input type="number" step="any" id="chl">
-      </div>
-    </div>
-
-    <button type="submit">Enregistrer le bilan</button>
+    <label>Date
+      <input type="date" id="date" required>
+    </label>
+    <label>HG
+      <input type="number" step="any" id="hg">
+    </label>
+    <label>TGO
+      <input type="number" step="any" id="tgo">
+    </label>
+    <label>TGP
+      <input type="number" step="any" id="tgp">
+    </label>
+    <label>GGT
+      <input type="number" step="any" id="ggt">
+    </label>
+    <label>LDL
+      <input type="number" step="any" id="ldl">
+    </label>
+    <label>CHL
+      <input type="number" step="any" id="chl">
+    </label>
+    <button type="submit">Ajouter au tableau</button>
   </form>
 </section>
 
-<section class="card">
-  <h2>Historique des bilans</h2>
-  <div class="table-container">
+<section>
+  <h3>Historique des bilans</h3>
+  <div style="overflow-x:auto">
     <table>
       <thead>
         <tr>
-          <th>Date</th>
-          <th>HG</th>
-          <th>TGO</th>
-          <th>TGP</th>
-          <th>GGT</th>
-          <th>LDL</th>
-          <th>CHL</th>
-          <th>Action</th>
+          <th>Date</th><th>HG</th><th>TGO</th><th>TGP</th>
+          <th>GGT</th><th>LDL</th><th>CHL</th><th>Action</th>
         </tr>
       </thead>
-      <tbody id="results"></tbody>
+      <tbody id="labTable"></tbody>
     </table>
   </div>
-  <p id="empty">Aucun bilan enregistré.</p>
+  <p id="emptyMessage">Aucun bilan enregistré pour le moment.</p>
 </section>
 
 <script>
-  let bilans = JSON.parse(
-    localStorage.getItem("bilans") || "[]"
-  );
+let bilans = [];
+let fileHandle = null;
 
-  const form = document.getElementById("labForm");
+const fields = ["hg", "tgo", "tgp", "ggt", "ldl", "chl"];
 
-  function afficherBilans() {
-    const tbody = document.getElementById("results");
-    tbody.innerHTML = "";
+function render() {
+  const tbody = document.getElementById("labTable");
+  tbody.replaceChildren();
 
-    document.getElementById("empty").style.display =
-      bilans.length ? "none" : "block";
+  document.getElementById("emptyMessage").hidden = bilans.length > 0;
 
-    bilans.sort((a, b) => b.date.localeCompare(a.date));
+  bilans.forEach((bilan, index) => {
+    const tr = document.createElement("tr");
 
-    bilans.forEach((bilan, index) => {
-      const ligne = document.createElement("tr");
-
-      [bilan.date, bilan.hg, bilan.tgo, bilan.tgp,
-       bilan.ggt, bilan.ldl, bilan.chl].forEach(valeur => {
-        const cellule = document.createElement("td");
-        cellule.textContent = valeur ?? "";
-        ligne.appendChild(cellule);
-      });
-
-      const action = document.createElement("td");
-      const bouton = document.createElement("button");
-      bouton.textContent = "Supprimer";
-      bouton.className = "delete";
-      bouton.onclick = () => {
-        bilans.splice(index, 1);
-        sauvegarder();
-      };
-
-      action.appendChild(bouton);
-      ligne.appendChild(action);
-      tbody.appendChild(ligne);
+    [bilan.date, ...fields.map(f => bilan[f] ?? "")].forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
     });
-  }
 
-  function sauvegarder() {
-    localStorage.setItem("bilans", JSON.stringify(bilans));
-    afficherBilans();
-  }
+    const action = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.textContent = "Supprimer";
+    btn.className = "delete";
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      if (confirm("Supprimer ce bilan ?")) {
+        bilans.splice(index, 1);
+        render();
+      }
+    });
+    action.appendChild(btn);
+    tr.appendChild(action);
+    tbody.appendChild(tr);
+  });
+}
 
-  form.addEventListener("submit", function(e) {
-    e.preventDefault();
+document.getElementById("labForm").addEventListener("submit", event => {
+  event.preventDefault();
 
-    const bilan = {
-      date: document.getElementById("date").value,
-      hg: document.getElementById("hg").value,
-      tgo: document.getElementById("tgo").value,
-      tgp: document.getElementById("tgp").value,
-      ggt: document.getElementById("ggt").value,
-      ldl: document.getElementById("ldl").value,
-      chl: document.getElementById("chl").value
-    };
+  const bilan = {
+    date: document.getElementById("date").value
+  };
 
-    bilans.push(bilan);
-    sauvegarder();
-    form.reset();
+  fields.forEach(field => {
+    const value = document.getElementById(field).value;
+    bilan[field] = value === "" ? "" : Number(value);
   });
 
-  afficherBilans();
-</script>
+  bilans.push(bilan);
+  bilans.sort((a, b) => a.date.localeCompare(b.date));
 
+  event.target.reset();
+  render();
+});
+
+document.getElementById("openFile").addEventListener("click", async () => {
+  try {
+    if (!window.showOpenFilePicker) {
+      alert("Cette fonction nécessite un navigateur compatible, par exemple Chrome ou Edge.");
+      return;
+    }
+
+    const [handle] = await window.showOpenFilePicker({
+      types: [{
+        description: "Fichier de données JSON",
+        accept: {"application/json": [".json"]}
+      }]
+    });
+
+    const file = await handle.getFile();
+    const contenu = JSON.parse(await file.text());
+
+    if (!Array.isArray(contenu)) {
+      throw new Error("Format de fichier incorrect.");
+    }
+
+    bilans = contenu;
+    fileHandle = handle;
+    render();
+    document.getElementById("fileStatus").textContent =
+      "Fichier ouvert : " + file.name;
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      alert("Impossible d'ouvrir ce fichier. Vérifie son contenu.");
+    }
+  }
+});
+
+document.getElementById("saveFile").addEventListener("click", async () => {
+  try {
+    if (!window.showSaveFilePicker) {
+      alert("Cette fonction nécessite Chrome ou Edge sur ordinateur.");
+      return;
+    }
+
+    if (!fileHandle) {
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: "laboratoire.json",
+        types: [{
+          description: "Fichier de données JSON",
+          accept: {"application/json": [".json"]}
+        }]
+      });
+    }
+
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(bilans, null, 2));
+    await writable.close();
+
+    document.getElementById("fileStatus").textContent =
+      "Enregistré sur ton PC : laboratoire.json";
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      alert("L'enregistrement a échoué.");
+    }
+  }
+});
+
+render();
+</script>
 </body>
 </html>
