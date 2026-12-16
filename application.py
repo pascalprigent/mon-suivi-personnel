@@ -592,8 +592,7 @@ class Application:
             top=marges["haut"]
         )
 
-        # Barre de commandes fixée en haut.
-        # Elle reste visible quelle que soit la taille du graphique.
+        # Barre fixe en haut de la fenêtre.
         cadre_commandes = ttk.Frame(fenetre)
         cadre_commandes.pack(
             side="top",
@@ -602,13 +601,10 @@ class Application:
             pady=6
         )
 
+        # Bouton de réglage des marges à gauche.
+        # Les icônes de navigation seront placées à sa droite.
+        # Le canevas occupe uniquement l'espace restant en dessous.
         canvas = FigureCanvasTkAgg(figure, master=fenetre)
-        canvas.draw()
-        canvas.get_tk_widget().pack(
-            side="top",
-            fill="both",
-            expand=True
-        )
 
         class BarreOutilsFrancaise(NavigationToolbar2Tk):
             toolitems = (
@@ -621,7 +617,14 @@ class Application:
                 ("Enregistrer", "Enregistrer le graphique", "filesave", "save_figure"),
             )
 
-        barre = BarreOutilsFrancaise(canvas, fenetre)
+        # Important : pack_toolbar=False empêche Matplotlib
+        # de placer automatiquement les icônes en bas.
+        barre = BarreOutilsFrancaise(
+            canvas,
+            cadre_commandes,
+            pack_toolbar=False
+        )
+        barre.pack(side="right", padx=5)
         barre.update()
 
         # Réglage des marges avec des commandes en français.
@@ -706,6 +709,14 @@ class Application:
             text="Régler les marges",
             command=regler_marges
         ).pack(side="left", padx=5)
+
+        # Le graphique est placé sous la barre complète.
+        canvas.draw()
+        canvas.get_tk_widget().pack(
+            side="top",
+            fill="both",
+            expand=True
+        )
 
         def fermer_graphique():
             self.parametres["geometrie_graphique"] = fenetre.geometry()
