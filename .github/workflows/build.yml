@@ -30,7 +30,7 @@ jobs:
 
       - name: Compiler le programme
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name MonSuiviPersonnel application.py
+         pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel application.py
 
       - name: Publier le fichier EXE
         uses: actions/upload-artifact@v4
