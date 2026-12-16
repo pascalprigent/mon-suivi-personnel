@@ -155,7 +155,6 @@ class Application:
         self.tableau.pack(side="left", fill="both", expand=True)
         barre_defilement.pack(side="right", fill="y")
 
-        # Un simple clic charge les données dans le formulaire.
         self.tableau.bind(
             "<<TreeviewSelect>>",
             self.charger_bilan_a_modifier
@@ -505,7 +504,7 @@ class Application:
             )
             return
 
-        # Matplotlib est importé seulement à l'ouverture
+        # Matplotlib est chargé uniquement à l'ouverture
         # des graphiques, pas au démarrage du programme.
         try:
             from matplotlib.figure import Figure
@@ -529,10 +528,10 @@ class Application:
 
         geometrie = self.parametres.get(
             "geometrie_graphique",
-            "1150x750"
+            "1250x900"
         )
         fenetre.geometry(geometrie)
-        fenetre.minsize(850, 600)
+        fenetre.minsize(1000, 750)
 
         figure = Figure(figsize=(11, 6), dpi=100)
         axe = figure.add_subplot(111)
@@ -579,7 +578,6 @@ class Application:
         axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
 
-        # Marges sauvegardées et restaurées.
         marges = self.parametres.get("marges_graphique", {
             "gauche": 0.10,
             "droite": 0.95,
@@ -594,9 +592,20 @@ class Application:
             top=marges["haut"]
         )
 
+        # Barre de commandes fixée en haut.
+        # Elle reste visible quelle que soit la taille du graphique.
+        cadre_commandes = ttk.Frame(fenetre)
+        cadre_commandes.pack(
+            side="top",
+            fill="x",
+            padx=8,
+            pady=6
+        )
+
         canvas = FigureCanvasTkAgg(figure, master=fenetre)
         canvas.draw()
         canvas.get_tk_widget().pack(
+            side="top",
             fill="both",
             expand=True
         )
@@ -691,9 +700,6 @@ class Application:
                 text="Fermer",
                 command=dialogue.destroy
             ).grid(row=4, column=1, pady=12)
-
-        cadre_commandes = ttk.Frame(fenetre)
-        cadre_commandes.pack(fill="x", padx=8, pady=6)
 
         ttk.Button(
             cadre_commandes,
