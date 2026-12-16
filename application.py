@@ -274,7 +274,6 @@ class Application:
         )
         formulaire.pack(fill="x", padx=10, pady=5)
 
-        # Les sept colonnes ont la même largeur que celles de l'historique.
         for colonne, champ in enumerate(CHAMPS):
             formulaire.grid_columnconfigure(
                 colonne, weight=1, uniform="champs"
@@ -338,7 +337,11 @@ class Application:
             style="Bleu.TButton"
         )
         self.bouton_annuler.grid(
-            row=2, column=4, columnspan=3, pady=10
+            row=2,
+            column=4,
+            columnspan=3,
+            pady=10,
+            padx=(0, 150)
         )
 
         # Historique des bilans
@@ -410,7 +413,7 @@ class Application:
             self.charger_bilan_a_modifier
         )
 
-        # Barre des cinq boutons du bas sur fond blanc
+        # Barre des cinq boutons du bas
         boutons = ttk.Frame(
             self.root,
             style="Blanc.TFrame"
@@ -900,6 +903,13 @@ class Application:
 
         nombre_courbes = 0
 
+        # Couleurs des courbes : LDL en rouge, CHL en orange.
+        couleurs_courbes = {
+            "HG": "#1f77b4",
+            "LDL": "#ff0000",
+            "CHL": "#ff7f0e"
+        }
+
         for champ in CHAMPS_GRAPHIQUE:
             valeurs_x, valeurs_y = [], []
 
@@ -913,11 +923,11 @@ class Application:
                     valeurs_y.append(valeur)
 
             if valeurs_y:
-                # Courbe sans marqueurs ronds
                 axe.plot(
                     valeurs_x,
                     valeurs_y,
                     linewidth=2,
+                    color=couleurs_courbes[champ],
                     label=champ
                 )
                 nombre_courbes += 1
@@ -941,7 +951,6 @@ class Application:
             mdates.DateFormatter("%Y")
         )
 
-        # Années inclinées à 45 degrés
         axe.tick_params(
             axis="x",
             labelsize=9,
@@ -956,7 +965,6 @@ class Application:
         axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
 
-        # Marges du graphique
         marges = {
             "gauche": 0.10,
             "droite": 0.95,
@@ -975,7 +983,6 @@ class Application:
             top=marges["haut"]
         )
 
-        # Barre supérieure bleu clair
         cadre_commandes = tk.Frame(
             fenetre,
             bg="#cfe8fb"
@@ -1012,7 +1019,6 @@ class Application:
         barre.pack(side="right", padx=5)
         barre.update()
 
-        # Icônes légèrement réduites et recolorées en bleu foncé
         barre.images_personnalisees = []
 
         fichiers_icones = [
@@ -1020,7 +1026,7 @@ class Application:
             "back",
             "forward",
             "move",
-            "zoom",
+            "zoom_to_rect",
             "filesave"
         ]
 
@@ -1085,7 +1091,6 @@ class Application:
                 except tk.TclError:
                     pass
 
-        # Harmonisation du fond des autres éléments de la barre
         for enfant in barre.winfo_children():
             try:
                 enfant.configure(
@@ -1201,7 +1206,6 @@ class Application:
                 pady=12
             )
 
-        # Bouton blanc avec le même texte bleu que "Ajouter le bilan"
         style_graphique = ttk.Style()
         style_graphique.configure(
             "MargesBlanc.TButton",
