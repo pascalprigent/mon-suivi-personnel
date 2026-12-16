@@ -4,8 +4,11 @@ from tkinter import ttk, filedialog, messagebox
 import json
 import os
 import csv
+import sys
 import threading
 from datetime import datetime
+
+from PIL import Image, ImageTk, ImageDraw
 
 
 CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
@@ -17,6 +20,15 @@ def dossier_application():
     dossier = os.path.join(dossier, "MonSuiviPersonnel")
     os.makedirs(dossier, exist_ok=True)
     return dossier
+
+
+def chemin_ressource(nom):
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    else:
+        base = os.path.dirname(os.path.abspath(__file__))
+
+    return os.path.join(base, nom)
 
 
 FICHIER_PARAMETRES = os.path.join(
@@ -38,17 +50,18 @@ class Application:
         self.index_modification = None
         self.parametres = {}
 
+        self.image_banniere = None
+        self.icones_boutons = {}
+
         self.charger_parametres()
         self.creer_interface()
         self.charger_dernier_fichier()
 
-        # Centrer la fenêtre après la création de son contenu.
         self.centrer_fenetre()
-
         self.root.after(500, self.precharger_graphiques)
 
     # -------------------------------------------------
-    # CENTRAGE DE LA FENETRE PRINCIPALE
+    # CENTRAGE
     # -------------------------------------------------
 
     def centrer_fenetre(self):
@@ -83,7 +96,6 @@ class Application:
 
                 figure = Figure(figsize=(2, 2), dpi=80)
                 canvas = FigureCanvasAgg(figure)
-
                 axe = figure.add_subplot(111)
                 axe.plot([0, 1], [0, 1])
                 canvas.draw()
@@ -95,6 +107,128 @@ class Application:
             target=charger_modules,
             daemon=True
         ).start()
+
+    # -------------------------------------------------
+    # BANNIERE
+    # -------------------------------------------------
+
+    def afficher_banniere(self):
+        cadre = tk.Frame(self.root, bg="#eaf4fc")
+        cadre.pack(fill="x", padx=10, pady=(8, 3))
+
+        try:
+            image = Image.open(
+                chemin_ressource("banniere_laboratoire.png")
+            ).convert("RGB")
+
+            largeur = 1080
+            hauteur = 180
+
+            image = image.resize(
+                (largeur, hauteur),
+                Image.Resampling.LANCZOS
+            )
+
+            self.image_banniere = ImageTk.PhotoImage(image)
+
+            etiquette = tk.Label(
+                cadre,
+                image=self.image_banniere,
+                borderwidth=0,
+                bg="#eaf4fc"
+            )
+            etiquette.pack(fill="x")
+
+        except Exception as erreur:
+            cadre.configure(height=65)
+            cadre.pack_propagate(False)
+
+            tk.Label(
+                cadre,
+                text="MON SUIVI PERSONNEL - LABORATOIRE",
+                font=("Segoe UI", 19, "bold"),
+                fg="#1769aa",
+                bg="#eaf4fc"
+            ).pack(expand=True)
+
+            print("Bannière non chargée :", erreur)
+
+    # -------------------------------------------------
+    # CREATION DES ICONES BLEUES
+    # -------------------------------------------------
+
+    def creer_icone(self, type_icone):
+        image = Image.new("RGBA", (36, 36), (255, 255, 255, 0))
+        dessin = ImageDraw.Draw(image)
+
+        bleu = "#1674bd"
+        bleu_clair = "#dceeff"
+
+        if type_icone == "importer":
+            dessin.rounded_rectangle(
+                (11, 3, 25, 22), radius=3,
+                outline=bleu, width=3
+            )
+            dessin.line((18, 12, 18, 29), fill=bleu, width=4)
+            dessin.polygon(
+                [(9, 22), (18, 32), (27, 22)],
+                fill=bleu
+            )
+            dessin.line((7, 34, 29, 34), fill=bleu, width=3)
+
+        elif type_icone == "ouvrir":
+            dessin.polygon(
+                [(3, 10), (15, 10), (19, 14), (33, 14),
+                 (31, 31), (4, 31)],
+                fill=bleu_clair,
+                outline=bleu
+            )
+            dessin.line((3, 14, 33, 14), fill=bleu, width=3)
+
+        elif type_icone == "enregistrer":
+            dessin.rounded_rectangle(
+                (4, 4, 32, 32), radius=3,
+                fill=bleu_clair,
+                outline=bleu,
+                width=3
+            )
+            dessin.rectangle(
+                (10, 5, 26, 15),
+                fill=bleu,
+                outline=bleu
+            )
+            dessin.rectangle(
+                (10, 21, 26, 30),
+                fill="white",
+                outline=bleu,
+                width=2
+            )
+
+        elif type_icone == "supprimer":
+            dessin.rectangle(
+                (10, 11, 27, 32),
+                fill=bleu_clair,
+                outline=bleu,
+                width=2
+            )
+            dessin.rectangle(
+                (7, 7, 30, 11),
+                fill=bleu
+            )
+            dessin.rectangle(
+                (13, 3, 24, 6),
+                fill=bleu
+            )
+            dessin.line((15, 15, 15, 28), fill=bleu, width=2)
+            dessin.line((22, 15, 22, 28), fill=bleu, width=2)
+
+        elif type_icone == "graphique":
+            dessin.rectangle((4, 22, 10, 32), fill=bleu)
+            dessin.rectangle((14, 14, 20, 32), fill=bleu)
+            dessin.rectangle((24, 5, 30, 32), fill=bleu)
+            dessin.line((3, 33, 33, 33), fill=bleu, width=2)
+
+        return ImageTk.PhotoImage(image)
 
     # -------------------------------------------------
     # PARAMETRES
@@ -128,12 +262,16 @@ class Application:
     # -------------------------------------------------
 
     def creer_interface(self):
+
+        # La bannière est placée tout en haut.
+        self.afficher_banniere()
+
         formulaire = ttk.LabelFrame(
             self.root,
             text="Nouveau bilan",
             padding=10
         )
-        formulaire.pack(fill="x", padx=10, pady=10)
+        formulaire.pack(fill="x", padx=10, pady=5)
 
         for colonne, champ in enumerate(CHAMPS):
             ttk.Label(
@@ -216,38 +354,35 @@ class Application:
             self.charger_bilan_a_modifier
         )
 
+        # Boutons avec icônes bleues.
         boutons = ttk.Frame(self.root)
-        boutons.pack(pady=10)
+        boutons.pack(fill="x", padx=10, pady=8)
 
-        ttk.Button(
-            boutons,
-            text="Importer CSV",
-            command=self.importer_csv
-        ).pack(side="left", padx=5)
+        definitions = [
+            ("importer", "Importer CSV", self.importer_csv),
+            ("ouvrir", "Ouvrir un fichier", self.ouvrir),
+            ("enregistrer", "Enregistrer", self.enregistrer),
+            ("supprimer", "Supprimer le bilan sélectionné", self.supprimer),
+            ("graphique", "Voir les graphiques", self.afficher_graphiques)
+        ]
 
-        ttk.Button(
-            boutons,
-            text="Ouvrir un fichier",
-            command=self.ouvrir
-        ).pack(side="left", padx=5)
+        for cle, texte, commande in definitions:
+            self.icones_boutons[cle] = self.creer_icone(cle)
 
-        ttk.Button(
-            boutons,
-            text="Enregistrer",
-            command=self.enregistrer
-        ).pack(side="left", padx=5)
-
-        ttk.Button(
-            boutons,
-            text="Supprimer le bilan sélectionné",
-            command=self.supprimer
-        ).pack(side="left", padx=5)
-
-        ttk.Button(
-            boutons,
-            text="Voir les graphiques",
-            command=self.afficher_graphiques
-        ).pack(side="left", padx=5)
+            bouton = ttk.Button(
+                boutons,
+                text=texte,
+                image=self.icones_boutons[cle],
+                compound="left",
+                command=commande
+            )
+            bouton.pack(
+                side="left",
+                fill="x",
+                expand=True,
+                padx=4,
+                ipady=7
+            )
 
         self.statut = ttk.Label(
             self.root,
@@ -482,7 +617,7 @@ class Application:
         return "break"
 
     # -------------------------------------------------
-    # MODIFICATION PAR SIMPLE CLIC
+    # MODIFICATION
     # -------------------------------------------------
 
     def charger_bilan_a_modifier(self, evenement=None):
