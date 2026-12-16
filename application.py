@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
 import os
+import csv
 import threading
 from datetime import datetime
 
@@ -41,7 +42,6 @@ class Application:
         self.creer_interface()
         self.charger_dernier_fichier()
 
-        # Préchargement des graphiques après l'affichage principal.
         self.root.after(500, self.precharger_graphiques)
 
     # -------------------------------------------------
@@ -58,7 +58,6 @@ class Application:
                 )
                 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
-                # Prépare aussi le moteur de rendu et les polices.
                 figure = Figure(figsize=(2, 2), dpi=80)
                 canvas = FigureCanvasAgg(figure)
 
@@ -199,6 +198,12 @@ class Application:
 
         ttk.Button(
             boutons,
+            text="Importer CSV",
+            command=self.importer_csv
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            boutons,
             text="Ouvrir un fichier",
             command=self.ouvrir
         ).pack(side="left", padx=5)
@@ -226,6 +231,129 @@ class Application:
             text="Aucun fichier ouvert"
         )
         self.statut.pack(pady=5)
+
+    # -------------------------------------------------
+    # IMPORTATION CSV GOOGLE SHEETS
+    # -------------------------------------------------
+
+    def importer_csv(self):
+        chemin = filedialog.askopenfilename(
+            title="Importer les données Google Sheets",
+            filetypes=[
+                ("Fichiers CSV", "*.csv"),
+                ("Tous les fichiers", "*.*")
+            ]
+        )
+
+        if not chemin:
+            return
+
+        if not messagebox.askyesno(
+            "Remplacer les données",
+            "Cette importation va remplacer tous les bilans "
+            "actuellement affichés.\n\n"
+            "Souhaitez-vous continuer ?"
+        ):
+            return
+
+        try:
+            with open(
+                chemin,
+                "r",
+                encoding="utf-8-sig",
+                newline=""
+            ) as fichier_csv:
+
+                extrait = fichier_csv.read(4096)
+                fichier_csv.seek(0)
+
+                try:
+                    dialecte = csv.Sniffer().sniff(
+                        extrait,
+                        delimiters=",;"
+                    )
+                except csv.Error:
+                    dialecte = csv.excel
+
+                lecteur = csv.DictReader(
+                    fichier_csv,
+                    dialect=dialecte
+                )
+
+                if not lecteur.fieldnames:
+                    raise ValueError(
+                        "Le fichier CSV ne contient pas d'en-têtes."
+                    )
+
+                entetes = [
+                    (nom or "").strip()
+                    for nom in lecteur.fieldnames
+                ]
+
+                if entetes != CHAMPS:
+                    raise ValueError(
+                        "Les colonnes du fichier ne correspondent pas "
+                        "à celles de l'application.\n\n"
+                        "Colonnes attendues :\n"
+                        + " ; ".join(CHAMPS)
+                        + "\n\nColonnes trouvées :\n"
+                        + " ; ".join(entetes)
+                    )
+
+                nouveaux_bilans = []
+
+                for numero, ligne in enumerate(lecteur, start=2):
+                    bilan = {}
+
+                    for champ in CHAMPS:
+                        valeur = ligne.get(champ, "")
+                        bilan[champ] = (
+                            valeur.strip()
+                            if valeur is not None
+                            else ""
+                        )
+
+                    if not any(bilan.values()):
+                        continue
+
+                    if not bilan["Date"]:
+                        raise ValueError(
+                            f"La date est manquante à la ligne {numero}."
+                        )
+
+                    nouveaux_bilans.append(bilan)
+
+            if not nouveaux_bilans:
+                raise ValueError(
+                    "Aucun bilan n'a été trouvé dans le fichier."
+                )
+
+            self.bilans = nouveaux_bilans
+            self.trier_bilans()
+            self.actualiser()
+            self.vider_formulaire()
+
+            # Le CSV n'est pas utilisé comme fichier de sauvegarde.
+            # L'utilisateur pourra enregistrer les données en JSON.
+            self.fichier = None
+
+            self.statut.config(
+                text=f"{len(self.bilans)} bilans importés depuis le CSV."
+            )
+
+            messagebox.showinfo(
+                "Importation terminée",
+                f"{len(self.bilans)} bilans ont été importés avec succès.\n\n"
+                "Pensez maintenant à cliquer sur Enregistrer "
+                "pour sauvegarder les données sur votre PC."
+            )
+
+        except Exception as erreur:
+            messagebox.showerror(
+                "Erreur d'importation",
+                "Le fichier n'a pas pu être importé.\n\n"
+                + str(erreur)
+            )
 
     # -------------------------------------------------
     # DATES ET TRI
