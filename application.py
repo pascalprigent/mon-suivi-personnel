@@ -42,7 +42,30 @@ class Application:
         self.creer_interface()
         self.charger_dernier_fichier()
 
+        # Centrer la fenêtre après la création de son contenu.
+        self.centrer_fenetre()
+
         self.root.after(500, self.precharger_graphiques)
+
+    # -------------------------------------------------
+    # CENTRAGE DE LA FENETRE PRINCIPALE
+    # -------------------------------------------------
+
+    def centrer_fenetre(self):
+        self.root.update_idletasks()
+
+        largeur = 1100
+        hauteur = 780
+
+        largeur_ecran = self.root.winfo_screenwidth()
+        hauteur_ecran = self.root.winfo_screenheight()
+
+        position_x = (largeur_ecran - largeur) // 2
+        position_y = (hauteur_ecran - hauteur) // 2
+
+        self.root.geometry(
+            f"{largeur}x{hauteur}+{position_x}+{position_y}"
+        )
 
     # -------------------------------------------------
     # PRECHARGEMENT DES GRAPHIQUES
@@ -333,8 +356,6 @@ class Application:
             self.actualiser()
             self.vider_formulaire()
 
-            # Le CSV n'est pas utilisé comme fichier de sauvegarde.
-            # L'utilisateur pourra enregistrer les données en JSON.
             self.fichier = None
 
             self.statut.config(
