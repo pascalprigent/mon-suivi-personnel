@@ -300,7 +300,10 @@ class MenuPrincipal:
         ).pack(pady=18)
 
     def ouvrir_poubelles(self):
-        page = self.ouvrir_page("Poubelles")
+        page = self.ouvrir_page(
+            "Poubelles",
+            afficher_retour=False
+        )
         PoubellesPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_laboratoire(self):
