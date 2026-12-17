@@ -1,4 +1,3 @@
-
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
@@ -8,6 +7,7 @@ import threading
 from datetime import datetime
 
 from PIL import Image, ImageTk, ImageDraw
+from poubelles import PoubellesPage
 
 
 # ============================================================
@@ -272,7 +272,6 @@ class MenuPrincipal:
         )
 
         return page
-
     def ouvrir_edf(self):
         page = self.ouvrir_page("Conso EDF")
 
@@ -302,30 +301,7 @@ class MenuPrincipal:
 
     def ouvrir_poubelles(self):
         page = self.ouvrir_page("Poubelles")
-
-        tk.Label(
-            page,
-            text="POUBELLES",
-            font=("Segoe UI", 24, "bold"),
-            fg=BRUN_FONCE,
-            bg="white"
-        ).pack(pady=70)
-
-        tk.Label(
-            page,
-            text="Espace de suivi des collectes",
-            font=("Segoe UI", 13),
-            fg="#777777",
-            bg="white"
-        ).pack()
-
-        tk.Label(
-            page,
-            text="Cette page sera aménagée prochainement.",
-            font=("Segoe UI", 11),
-            fg="#999999",
-            bg="white"
-        ).pack(pady=18)
+        PoubellesPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_laboratoire(self):
         # Pas de barre de retour séparée :
@@ -638,7 +614,6 @@ class Application:
             )
 
         return ImageTk.PhotoImage(image)
-
     # --------------------------------------------------------
     # PARAMETRES
     # --------------------------------------------------------
@@ -1090,7 +1065,6 @@ class Application:
                 "Le fichier n'a pas pu être importé.\n\n"
                 + str(erreur)
             )
-
     # --------------------------------------------------------
     # DATES ET TRI
     # --------------------------------------------------------
@@ -1498,7 +1472,6 @@ class Application:
         fenetre.title(
             "Évolution HG - LDL - CHL"
         )
-
         fenetre.geometry("1100x700")
         fenetre.minsize(800, 550)
 
