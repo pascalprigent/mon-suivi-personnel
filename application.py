@@ -231,6 +231,7 @@ class MenuPrincipal:
         self.root.withdraw()
 
         page = tk.Toplevel(self.root)
+        page.withdraw()
         page.title(titre)
         page.configure(bg="white")
         page.minsize(950, 700)
