@@ -29,6 +29,7 @@ BRUN_FONCE = "#794126"
 DORE = "#d9a441"
 
 FICHIER_BANNIERE_MENU = "Bannière menu.png"
+FICHIER_BANNIERE_LABORATOIRE = "banniere_laboratoire.png"
 
 
 def dossier_application():
@@ -39,7 +40,7 @@ def dossier_application():
 
 
 def chemin_ressource(nom_fichier):
-    """Recherche un fichier d'abord à côté du script, puis dans le dossier de l'application."""
+    """Recherche un fichier d'abord à côté du programme, puis dans le dossier utilisateur."""
     dossier_script = os.path.dirname(os.path.abspath(__file__))
     candidats = [
         os.path.join(dossier_script, nom_fichier),
@@ -100,7 +101,7 @@ class MenuPrincipal:
     def creer_banniere(self, parent):
         hauteur_banniere = 230
         padx_banniere = 22
-        largeur_banniere = LARGEUR - 2 * padx_banniere  # 1056 px
+        largeur_banniere = LARGEUR - 2 * padx_banniere
 
         cadre = tk.Frame(
             parent,
@@ -147,7 +148,6 @@ class MenuPrincipal:
             except Exception:
                 pass
 
-        # Secours si l'image n'est pas trouvée sur le disque
         dessin = tk.Canvas(
             cadre,
             bg="#f5e8dc",
@@ -384,6 +384,8 @@ class Application:
         self.parametres = {}
         self.icones_boutons = {}
 
+        self.image_banniere_laboratoire = None
+
         self.charger_parametres()
 
         self.root.title("Laboratoire")
@@ -453,11 +455,15 @@ class Application:
             daemon=True
         ).start()
 
+    # --------------------------------------------------------
+    # BANNIERE LABORATOIRE
+    # --------------------------------------------------------
+
     def afficher_banniere(self):
         cadre = tk.Frame(
             self.root,
             bg="#eaf4fc",
-            height=65
+            height=110
         )
         cadre.pack(
             fill="x",
@@ -466,6 +472,46 @@ class Application:
         )
         cadre.pack_propagate(False)
 
+        chemin_image = chemin_ressource(
+            FICHIER_BANNIERE_LABORATOIRE
+        )
+
+        if os.path.isfile(chemin_image):
+            try:
+                image_originale = Image.open(chemin_image)
+                image_originale = image_originale.convert("RGB")
+
+                resample = getattr(
+                    getattr(Image, "Resampling", Image),
+                    "LANCZOS",
+                    Image.BICUBIC
+                )
+
+                image_redimensionnee = image_originale.resize(
+                    (1080, 110),
+                    resample
+                )
+
+                self.image_banniere_laboratoire = (
+                    ImageTk.PhotoImage(image_redimensionnee)
+                )
+
+                tk.Label(
+                    cadre,
+                    image=self.image_banniere_laboratoire,
+                    bg="#eaf4fc",
+                    bd=0,
+                    highlightthickness=0
+                ).pack(
+                    fill="both",
+                    expand=True
+                )
+
+                return
+
+            except Exception:
+                pass
+
         tk.Label(
             cadre,
             text="LABORATOIRE",
@@ -473,6 +519,10 @@ class Application:
             fg=BLEU,
             bg="#eaf4fc"
         ).pack(expand=True)
+
+    # --------------------------------------------------------
+    # ICONES
+    # --------------------------------------------------------
 
     def creer_icone(self, type_icone):
         image = Image.new(
@@ -587,6 +637,10 @@ class Application:
 
         return ImageTk.PhotoImage(image)
 
+    # --------------------------------------------------------
+    # PARAMETRES
+    # --------------------------------------------------------
+
     def charger_parametres(self):
         try:
             with open(
@@ -617,6 +671,10 @@ class Application:
     def memoriser_fichier(self):
         self.parametres["dernier_fichier"] = self.fichier
         self.enregistrer_parametres()
+
+    # --------------------------------------------------------
+    # INTERFACE
+    # --------------------------------------------------------
 
     def creer_interface(self):
         style = ttk.Style()
