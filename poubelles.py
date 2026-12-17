@@ -68,6 +68,10 @@ class PoubellesPage:
     # BANNIERE
     # --------------------------------------------------------
 
+    def sur_clic_banniere(self, evenement=None):
+        if callable(self.retour_menu):
+            self.retour_menu()
+
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
 
@@ -75,13 +79,20 @@ class PoubellesPage:
             parent,
             bg="white",
             bd=0,
-            highlightthickness=0
+            highlightthickness=0,
+            cursor="hand2" if callable(self.retour_menu) else ""
         )
 
         self.label_banniere.pack(
             fill="x",
             pady=(0, 2)
         )
+
+        if callable(self.retour_menu):
+            self.label_banniere.bind(
+                "<Button-1>",
+                self.sur_clic_banniere
+            )
 
         if os.path.isfile(chemin):
             try:
@@ -187,7 +198,7 @@ class PoubellesPage:
             bg="white",
             bd=0,
             highlightthickness=0,
-            height=465
+            height=495
         )
         self.canvas.pack(fill="both", expand=True)
 
@@ -282,7 +293,7 @@ class PoubellesPage:
             else (self.root.winfo_width() - 16 if self.root.winfo_width() > 10 else 1068)
         )
 
-        hauteur_ligne = 22
+        hauteur_ligne = 24
         y = 2
 
         # En-tête collectes
@@ -317,17 +328,8 @@ class PoubellesPage:
                 vals, fonds, couleurs, gras, actions
             )
 
-        # Titre RÉCAPITULATIF
-        y += 8
-        self.canvas.create_text(
-            0,
-            y + 8,
-            text="RÉCAPITULATIF",
-            fill="#794126",
-            font=("Segoe UI", 10, "bold"),
-            anchor="w"
-        )
-        y += 20
+        # Espace réduit entre les deux tableaux (sans titre RÉCAPITULATIF)
+        y += 4
 
         # En-tête récapitulatif
         entetes_recap = ("Indicateur",) + COLONNES
