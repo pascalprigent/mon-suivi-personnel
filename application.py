@@ -231,7 +231,6 @@ class MenuPrincipal:
         self.root.withdraw()
 
         page = tk.Toplevel(self.root)
-        page.withdraw()
         page.title(titre)
         page.configure(bg="white")
         page.minsize(950, 700)
@@ -300,15 +299,9 @@ class MenuPrincipal:
             bg="white"
         ).pack(pady=18)
 
-        page.deiconify()
-
     def ouvrir_poubelles(self):
-        page = self.ouvrir_page(
-            "Poubelles",
-            afficher_retour=False
-        )
+        page = self.ouvrir_page("Poubelles")
         PoubellesPage(page, retour_menu=self.retour_menu)
-        page.deiconify()
 
     def ouvrir_laboratoire(self):
         # Pas de barre de retour séparée :
@@ -323,7 +316,6 @@ class MenuPrincipal:
             retour_menu=self.retour_menu,
             afficher_barre_retour=False
         )
-        page.deiconify()
 
     def retour_menu(self):
         if self.fenetre_active is not None:
@@ -335,8 +327,8 @@ class MenuPrincipal:
         self.fenetre_active = None
         self.application_laboratoire = None
 
-        centrer_fenetre(self.root)
         self.root.deiconify()
+        centrer_fenetre(self.root)
 
     def quitter(self):
         if self.fenetre_active is not None:
@@ -1765,7 +1757,5 @@ class Application:
 
 if __name__ == "__main__":
     fenetre = tk.Tk()
-    fenetre.withdraw()
     application = MenuPrincipal(fenetre)
-    fenetre.deiconify()
     fenetre.mainloop()
