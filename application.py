@@ -1783,6 +1783,3 @@ if __name__ == "__main__":
     fenetre = tk.Tk()
     application = MenuPrincipal(fenetre)
     fenetre.mainloop()
-```[cite: 1]
-
-*Note :* pensez à supprimer `from poubelles import PoubellesPage` si vous avez retiré `poubelles.py` de votre dépôt, sinon Python lèvera une erreur `ModuleNotFoundError` au lancement[cite: 1].
