@@ -332,7 +332,7 @@ class PoubellesPage:
         y += 4
 
         # En-tête récapitulatif
-        entetes_recap = ("Indicateur",) + COLONNES
+        entetes_recap = ("RECAPITULATIF",) + COLONNES
         y = self._dessiner_ligne(
             0, y, largeur, hauteur_ligne,
             entetes_recap, fonds_entete, couleurs_entete,
