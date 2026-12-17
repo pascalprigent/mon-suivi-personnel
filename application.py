@@ -1,4 +1,3 @@
-
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
@@ -29,12 +28,28 @@ BRUN = "#a85c35"
 BRUN_FONCE = "#794126"
 DORE = "#d9a441"
 
+FICHIER_BANNIERE_MENU = "Bannière menu.jpg"
+
 
 def dossier_application():
     dossier = os.getenv("APPDATA") or os.path.expanduser("~")
     dossier = os.path.join(dossier, "MonSuiviPersonnel")
     os.makedirs(dossier, exist_ok=True)
     return dossier
+
+
+def chemin_ressource(nom_fichier):
+    """Recherche un fichier d'abord à côté du script, puis dans le dossier de l'application."""
+    dossier_script = os.path.dirname(os.path.abspath(__file__))
+    candidats = [
+        os.path.join(dossier_script, nom_fichier),
+        os.path.join(os.getcwd(), nom_fichier),
+        os.path.join(dossier_application(), nom_fichier),
+    ]
+    for chemin in candidats:
+        if os.path.isfile(chemin):
+            return chemin
+    return candidats[0]
 
 
 FICHIER_PARAMETRES = os.path.join(
@@ -67,6 +82,7 @@ class MenuPrincipal:
         self.root = root
         self.fenetre_active = None
         self.application_laboratoire = None
+        self.image_banniere = None
 
         self.root.title("Mon suivi personnel - Menus")
         self.root.configure(bg="white")
@@ -82,156 +98,68 @@ class MenuPrincipal:
         )
 
     def creer_banniere(self, parent):
+        hauteur_banniere = 230
+        padx_banniere = 22
+        largeur_banniere = LARGEUR - 2 * padx_banniere  # 1056 px
+
         cadre = tk.Frame(
             parent,
             bg="#f5e8dc",
-            height=230,
+            height=hauteur_banniere,
             highlightthickness=1,
             highlightbackground="#e2c7b1"
         )
         cadre.pack(
             fill="x",
-            padx=22,
+            padx=padx_banniere,
             pady=(22, 12)
         )
         cadre.pack_propagate(False)
 
+        chemin_image = chemin_ressource(FICHIER_BANNIERE_MENU)
+
+        if os.path.isfile(chemin_image):
+            try:
+                image_originale = Image.open(chemin_image)
+                if image_originale.mode not in ("RGB", "RGBA"):
+                    image_originale = image_originale.convert("RGB")
+
+                resample = getattr(
+                    getattr(Image, "Resampling", Image),
+                    "LANCZOS",
+                    Image.BICUBIC
+                )
+                image_redimensionnee = image_originale.resize(
+                    (largeur_banniere, hauteur_banniere),
+                    resample
+                )
+                self.image_banniere = ImageTk.PhotoImage(image_redimensionnee)
+
+                tk.Label(
+                    cadre,
+                    image=self.image_banniere,
+                    bg="#f5e8dc",
+                    bd=0,
+                    highlightthickness=0
+                ).pack(fill="both", expand=True)
+
+                return cadre
+            except Exception:
+                pass
+
+        # Secours si l'image n'est pas trouvée sur le disque
         dessin = tk.Canvas(
             cadre,
             bg="#f5e8dc",
             highlightthickness=0
         )
         dessin.pack(fill="both", expand=True)
-
-        # Illustration décorative dans le style de l'image fournie
-        dessin.create_rectangle(
-            0, 0, 1100, 230,
-            fill="#f5e8dc",
-            outline=""
-        )
-
-        # Dossier à gauche
-        dessin.create_rectangle(
-            75, 85, 285, 195,
-            fill="#a85c35",
-            outline="#794126",
-            width=2
-        )
-        dessin.create_rectangle(
-            95, 65, 265, 175,
-            fill="#e7b99b",
-            outline="#c58d6d",
-            width=2
-        )
-
-        # Feuille et cases à cocher
-        for y in (95, 135):
-            dessin.create_rectangle(
-                115, y, 143, y + 25,
-                fill="#fff5e9",
-                outline="#a85c35",
-                width=2
-            )
-            dessin.create_line(
-                119, y + 12,
-                127, y + 20,
-                141, y + 3,
-                fill="#794126",
-                width=4
-            )
-            dessin.create_line(
-                155, y + 8,
-                225, y + 8,
-                fill="#b8794f",
-                width=5
-            )
-            dessin.create_line(
-                155, y + 19,
-                205, y + 19,
-                fill="#d49a71",
-                width=3
-            )
-
-        # Calculatrice au centre
-        dessin.create_rectangle(
-            365, 25, 520, 195,
-            fill="#d6d4d0",
-            outline="#99948f",
-            width=2
-        )
-        dessin.create_rectangle(
-            385, 40, 500, 72,
-            fill="#777773",
-            outline="#777773"
-        )
-
-        for ligne in range(3):
-            for colonne in range(3):
-                x = 390 + colonne * 36
-                y = 90 + ligne * 34
-                dessin.create_rectangle(
-                    x, y, x + 24, y + 23,
-                    fill="#b5b3b0",
-                    outline="#c7c5c2"
-                )
-
-        # Courbe de suivi
-        dessin.create_line(
-            35, 205,
-            175, 175,
-            270, 195,
-            405, 125,
-            505, 145,
-            620, 95,
-            720, 125,
-            850, 65,
-            1020, 100,
-            fill="#d9a441",
-            width=6,
-            smooth=True
-        )
-
-        # Pièce / symbole financier
-        dessin.create_oval(
-            650, 105, 790, 225,
-            fill="#794126",
-            outline="#a85c35",
-            width=3
-        )
         dessin.create_text(
-            720, 165,
-            text="€",
-            fill="#f5e8dc",
-            font=("Segoe UI", 46, "bold")
-        )
-
-        # Main stylisée et crayon
-        dessin.create_polygon(
-            770, 35, 830, 20, 885, 55,
-            910, 105, 875, 125,
-            830, 100, 790, 80,
-            fill="#efc09e",
-            outline="#d49b7b"
-        )
-        dessin.create_polygon(
-            820, 55, 875, 10, 895, 28,
-            845, 85,
-            fill="#a85c35",
-            outline="#794126"
-        )
-        dessin.create_polygon(
-            895, 10, 907, 0, 915, 19,
-            895, 28,
-            fill="#d5b08c",
-            outline="#a85c35"
-        )
-
-        # Titre
-        dessin.create_text(
-            550, 210,
-            text="MON SUIVI PERSONNEL",
-            fill="#794126",
-            font=("Segoe UI", 17, "bold")
+            largeur_banniere // 2,
+            hauteur_banniere // 2,
+            text=f"Image introuvable : {FICHIER_BANNIERE_MENU}",
+            fill=BRUN_FONCE,
+            font=("Segoe UI", 12, "bold")
         )
 
         return cadre
