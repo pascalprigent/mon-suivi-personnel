@@ -76,42 +76,66 @@ class PoubellesPage:
             text=texte,
             bg=fond,
             fg=couleur,
-            font=("Segoe UI", 9, "bold" if gras else "normal"),
-            anchor="center"
+            font=("Segoe UI", 8, "bold" if gras else "normal"),
+            anchor="center",
+            padx=0,
+            pady=0
         )
-        etiquette.pack(fill="both", expand=True, padx=1, pady=0)
+        etiquette.pack(fill="both", expand=True, padx=0, pady=0)
 
         return cadre, etiquette
 
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
 
-        if not os.path.isfile(chemin):
-            return
+        # Le bouton de retour est placé directement sur cette bannière.
+        self.label_banniere = tk.Label(
+            parent,
+            bg="white",
+            bd=0,
+            height=1
+        )
+        self.label_banniere.pack(fill="x", pady=(0, 3))
 
-        try:
-            self.image_banniere_originale = Image.open(
-                chemin
-            ).convert("RGBA")
+        if os.path.isfile(chemin):
+            try:
+                self.image_banniere_originale = Image.open(
+                    chemin
+                ).convert("RGBA")
 
-            self.label_banniere = tk.Label(
-                parent,
-                bg="white",
-                bd=0
+                self.label_banniere.bind(
+                    "<Configure>",
+                    self.redimensionner_banniere
+                )
+
+            except Exception as erreur:
+                messagebox.showwarning(
+                    "Bannière",
+                    "La bannière n'a pas pu être affichée.\n\n"
+                    + str(erreur),
+                    parent=self.root
+                )
+
+        if self.retour_menu is not None:
+            self.bouton_retour = tk.Button(
+                self.label_banniere,
+                text="← Retour au menu",
+                command=self.retour_menu,
+                font=("Segoe UI", 9, "bold"),
+                bg="#ffffff",
+                fg="#333333",
+                activebackground="#eeeeee",
+                activeforeground="#333333",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                padx=10,
+                pady=4
             )
-            self.label_banniere.pack(fill="x", pady=(0, 5))
-
-            self.label_banniere.bind(
-                "<Configure>",
-                self.redimensionner_banniere
-            )
-
-        except Exception as erreur:
-            messagebox.showwarning(
-                "Bannière",
-                "La bannière n'a pas pu être affichée.\n\n"
-                + str(erreur),
-                parent=self.root
+            self.bouton_retour.place(
+                relx=0.015,
+                rely=0.5,
+                anchor="w"
             )
 
     def redimensionner_banniere(self, evenement):
@@ -134,28 +158,16 @@ class PoubellesPage:
         )
 
         self.image_banniere = ImageTk.PhotoImage(image)
-        self.label_banniere.config(image=self.image_banniere)
+        self.label_banniere.config(
+            image=self.image_banniere,
+            height=hauteur
+        )
 
     def creer_interface(self):
         principal = tk.Frame(self.root, bg="white")
-        principal.pack(fill="both", expand=True, padx=10, pady=(5, 8))
+        principal.pack(fill="both", expand=True, padx=10, pady=(2, 5))
 
-        # Bouton de retour placé au-dessus de la bannière
-        if self.retour_menu is not None:
-            tk.Button(
-                principal,
-                text="← Retour au menu",
-                command=self.retour_menu,
-                font=("Segoe UI", 9, "bold"),
-                bg="#eeeeee",
-                fg="#333333",
-                relief="groove",
-                cursor="hand2",
-                padx=10,
-                pady=2
-            ).pack(anchor="w", pady=(0, 5))
-
-        # Bannière sur toute la largeur disponible
+        # Bannière en haut, avec le bouton de retour directement dessus.
         self.afficher_banniere(principal)
 
         tk.Label(
@@ -165,14 +177,6 @@ class PoubellesPage:
             fg="#794126",
             bg="white"
         ).pack(pady=(0, 2))
-
-        tk.Label(
-            principal,
-            text="Double-cliquez sur une case pour saisir ou modifier une valeur.",
-            font=("Segoe UI", 9),
-            fg="#777777",
-            bg="white"
-        ).pack(pady=(0, 5))
 
         self.grille = tk.Frame(principal, bg="white")
         self.grille.pack(fill="x")
@@ -195,7 +199,7 @@ class PoubellesPage:
             )
             cadre.grid(
                 row=0, column=c, sticky="nsew",
-                ipadx=2, ipady=1
+                padx=0, pady=0
             )
 
         for c in range(4):
@@ -208,7 +212,8 @@ class PoubellesPage:
                 self.grille, mois, "#f5f5f5", "#333333", True
             )
             cadre.grid(
-                row=r, column=0, sticky="nsew", ipady=0
+                row=r, column=0, sticky="nsew",
+                padx=0, pady=0
             )
 
             self.cellules[(mois, "Mois")] = etiquette
@@ -216,7 +221,8 @@ class PoubellesPage:
             for c, colonne in enumerate(COLONNES, start=1):
                 cadre, etiquette = self.creer_cellule(self.grille)
                 cadre.grid(
-                    row=r, column=c, sticky="nsew", ipady=0
+                    row=r, column=c, sticky="nsew",
+                    padx=0, pady=0
                 )
 
                 self.cellules[(mois, colonne)] = etiquette
@@ -226,13 +232,14 @@ class PoubellesPage:
                     self.commencer_edition(m, col, "collecte")
                 )
 
+        # Récapitulatif plus discret et rapproché du premier tableau.
         tk.Label(
             principal,
             text="RÉCAPITULATIF",
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 10, "bold"),
             fg="#794126",
             bg="white"
-        ).pack(anchor="w", pady=(7, 3))
+        ).pack(anchor="w", pady=(3, 1))
 
         self.grille_recap = tk.Frame(principal, bg="white")
         self.grille_recap.pack(fill="x")
@@ -252,7 +259,8 @@ class PoubellesPage:
                 self.grille_recap, nom, fond, couleur, True
             )
             cadre.grid(
-                row=0, column=c, sticky="nsew", ipady=1
+                row=0, column=c, sticky="nsew",
+                padx=0, pady=0
             )
 
         for c in range(4):
@@ -260,7 +268,9 @@ class PoubellesPage:
                 c, weight=1, uniform="recap"
             )
 
-        for r, indicateur in enumerate(("Max", "Total", "Solde"), start=1):
+        for r, indicateur in enumerate(
+            ("Max", "Total", "Solde"), start=1
+        ):
             cadre, etiquette = self.creer_cellule(
                 self.grille_recap,
                 indicateur,
@@ -269,13 +279,15 @@ class PoubellesPage:
                 True
             )
             cadre.grid(
-                row=r, column=0, sticky="nsew", ipady=0
+                row=r, column=0, sticky="nsew",
+                padx=0, pady=0
             )
 
             for c, colonne in enumerate(COLONNES, start=1):
                 cadre, etiquette = self.creer_cellule(self.grille_recap)
                 cadre.grid(
-                    row=r, column=c, sticky="nsew", ipady=0
+                    row=r, column=c, sticky="nsew",
+                    padx=0, pady=0
                 )
 
                 self.cellules_recap[(indicateur, colonne)] = etiquette
@@ -294,7 +306,7 @@ class PoubellesPage:
             fg="#777777",
             bg="white"
         )
-        self.statut.pack(anchor="w", pady=(4, 0))
+        self.statut.pack(anchor="w", pady=(2, 0))
 
         self.actualiser_tableau()
 
@@ -312,9 +324,9 @@ class PoubellesPage:
             valeur = self.maximums[colonne]
 
         parent = etiquette.master
-        entree = tk.Entry(parent, justify="center", font=("Segoe UI", 9))
+        entree = tk.Entry(parent, justify="center", font=("Segoe UI", 8))
         entree.insert(0, valeur)
-        entree.pack(fill="both", expand=True, padx=2, pady=1)
+        entree.pack(fill="both", expand=True, padx=1, pady=0)
         etiquette.pack_forget()
 
         self.edition = (
