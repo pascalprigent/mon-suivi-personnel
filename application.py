@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
 import os
+import sys
 import csv
 import threading
 from datetime import datetime
@@ -43,14 +44,27 @@ def dossier_application():
 
 def chemin_ressource(nom_fichier):
     dossier_script = os.path.dirname(os.path.abspath(__file__))
-    candidats = [
+
+    # Avec PyInstaller, les ressources --add-data sont extraites
+    # dans le dossier temporaire indiqué par sys._MEIPASS.
+    dossier_pyinstaller = getattr(sys, "_MEIPASS", None)
+
+    candidats = []
+    if dossier_pyinstaller:
+        candidats.append(
+            os.path.join(dossier_pyinstaller, nom_fichier)
+        )
+
+    candidats.extend([
         os.path.join(dossier_script, nom_fichier),
         os.path.join(os.getcwd(), nom_fichier),
         os.path.join(dossier_application(), nom_fichier),
-    ]
+    ])
+
     for chemin in candidats:
         if os.path.isfile(chemin):
             return chemin
+
     return candidats[0]
 
 
