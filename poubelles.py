@@ -1,4 +1,3 @@
-
 import json
 import os
 import sys
@@ -147,11 +146,9 @@ class PoubellesPage:
 
         largeur = evenement.width
 
-        if largeur <= 1 or largeur == self.largeur_banniere:
+        if largeur <= 1 or abs(largeur - self.largeur_banniere) < 4:
             return
 
-        # On attend la fin des changements de taille
-        # avant de recalculer l'image.
         if self.redimensionnement_en_attente is not None:
             self.label_banniere.after_cancel(
                 self.redimensionnement_en_attente
@@ -159,7 +156,7 @@ class PoubellesPage:
 
         self.redimensionnement_en_attente = (
             self.label_banniere.after(
-                100,
+                80,
                 lambda l=largeur: self.appliquer_redimensionnement(l)
             )
         )
@@ -170,26 +167,24 @@ class PoubellesPage:
         if self.image_banniere_originale is None:
             return
 
-        if largeur <= 1 or largeur == self.largeur_banniere:
+        if largeur <= 1 or abs(largeur - self.largeur_banniere) < 4:
             return
 
         self.largeur_banniere = largeur
 
         image = self.image_banniere_originale
+        hauteur = max(1, int(image.height * largeur / image.width))
 
-        hauteur = int(
-            image.height * largeur / image.width
-        )
-
-        image = image.resize(
+        image_redimensionnee = image.resize(
             (largeur, hauteur),
             getattr(Image, "Resampling", Image).BILINEAR
         )
 
-        self.image_banniere = ImageTk.PhotoImage(image)
+        self.image_banniere = ImageTk.PhotoImage(image_redimensionnee)
 
         self.label_banniere.config(
-            image=self.image_banniere
+            image=self.image_banniere,
+            height=hauteur
         )
 
     # --------------------------------------------------------
