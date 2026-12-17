@@ -204,7 +204,7 @@ class PoubellesPage:
             pady=(0, 5)
         )
 
-        self.afficher_banniere(principal)
+        # self.afficher_banniere(principal)
 
         tk.Label(
             principal,
