@@ -127,6 +127,16 @@ class PoubellesPage:
                 with Image.open(chemin) as image:
                     self.image_banniere_originale = image.convert("RGBA")
 
+                # Calcul immédiat avant le premier affichage pour éviter un flash différé
+                largeur_initiale = max(
+                    1,
+                    self.root.winfo_width() - 16
+                    if self.root.winfo_width() > 1
+                    else self.root.winfo_reqwidth() - 16
+                )
+                if largeur_initiale > 10:
+                    self.appliquer_redimensionnement(largeur_initiale)
+
                 self.label_banniere.bind(
                     "<Configure>",
                     self.redimensionner_banniere
@@ -274,8 +284,10 @@ class PoubellesPage:
             self.cellules[(mois, "Mois")] = etiquette
 
             for c, colonne in enumerate(COLONNES, start=1):
+                valeur_init = self.donnees[mois].get(colonne, "")
                 cadre, etiquette = self.creer_cellule(
-                    self.grille
+                    self.grille,
+                    texte=valeur_init
                 )
 
                 cadre.grid(
@@ -398,8 +410,6 @@ class PoubellesPage:
             anchor="w",
             pady=(2, 0)
         )
-
-        self.actualiser_tableau()
 
     # --------------------------------------------------------
     # SAISIE ET MODIFICATION
@@ -541,9 +551,10 @@ class PoubellesPage:
     def actualiser_tableau(self):
         for mois in MOIS:
             for colonne in COLONNES:
-                self.cellules[(mois, colonne)].config(
-                    text=self.donnees[mois].get(colonne, "")
-                )
+                nouveau_texte = self.donnees[mois].get(colonne, "")
+                etiquette = self.cellules[(mois, colonne)]
+                if etiquette.cget("text") != nouveau_texte:
+                    etiquette.config(text=nouveau_texte)
 
     def actualiser_totaux(self):
         for colonne in COLONNES:
@@ -564,23 +575,19 @@ class PoubellesPage:
                 else ""
             )
 
-            self.cellules_recap[
-                ("Max", colonne)
-            ].config(
-                text=self.maximums[colonne]
-            )
+            max_texte = self.maximums[colonne]
+            total_texte = self.formater(total)
 
-            self.cellules_recap[
-                ("Total", colonne)
-            ].config(
-                text=self.formater(total)
-            )
+            cell_max = self.cellules_recap[("Max", colonne)]
+            cell_total = self.cellules_recap[("Total", colonne)]
+            cell_solde = self.cellules_recap[("Solde", colonne)]
 
-            self.cellules_recap[
-                ("Solde", colonne)
-            ].config(
-                text=solde
-            )
+            if cell_max.cget("text") != max_texte:
+                cell_max.config(text=max_texte)
+            if cell_total.cget("text") != total_texte:
+                cell_total.config(text=total_texte)
+            if cell_solde.cget("text") != solde:
+                cell_solde.config(text=solde)
 
     # --------------------------------------------------------
     # CHARGEMENT DES DONNEES
