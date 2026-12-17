@@ -28,7 +28,7 @@ BRUN = "#a85c35"
 BRUN_FONCE = "#794126"
 DORE = "#d9a441"
 
-FICHIER_BANNIERE_MENU = "Bannière menu.jpg"
+FICHIER_BANNIERE_MENU = "Bannière menu.png"
 
 
 def dossier_application():
