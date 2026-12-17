@@ -60,7 +60,6 @@ FICHIER_PARAMETRES = os.path.join(
 
 
 def centrer_fenetre(fenetre):
-    fenetre.update_idletasks()
     x = max(0, (fenetre.winfo_screenwidth() - LARGEUR) // 2)
     y = max(0, (fenetre.winfo_screenheight() - HAUTEUR) // 2 - 30)
     fenetre.geometry(f"{LARGEUR}x{HAUTEUR}+{x}+{y}")
