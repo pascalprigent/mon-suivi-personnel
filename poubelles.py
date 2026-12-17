@@ -31,17 +31,21 @@ def chemin_ressource(nom):
         os.path.join(getattr(sys, "_MEIPASS", dossier_script), nom),
         os.path.join(os.getcwd(), nom),
     ]
+
     for chemin in candidats:
         if os.path.isfile(chemin):
             return chemin
+
     return candidats[0]
 
 
 class PoubellesPage:
+
     def __init__(self, root, retour_menu=None):
         self.root = root
         self.retour_menu = retour_menu
         self.fichier = chemin_donnees()
+
         self.image_banniere = None
         self.image_banniere_originale = None
         self.largeur_banniere = 0
@@ -50,6 +54,7 @@ class PoubellesPage:
             mois: {col: "" for col in COLONNES}
             for mois in MOIS
         }
+
         self.maximums = {col: "" for col in COLONNES}
         self.edition = None
         self.cellules = {}
@@ -59,43 +64,67 @@ class PoubellesPage:
         self.creer_interface()
         self.actualiser_totaux()
 
-    def creer_cellule(self, parent, texte="", fond="white",
-                      couleur="#333333", gras=False):
-        cadre = tk.Frame(parent, bg="#777777", bd=0)
+    # --------------------------------------------------------
+    # CELLULES DES TABLEAUX
+    # --------------------------------------------------------
 
-        interieur = tk.Frame(
-            cadre,
-            bg=fond,
-            bd=1,
-            relief="solid"
+    def creer_cellule(
+        self,
+        parent,
+        texte="",
+        fond="white",
+        couleur="#333333",
+        gras=False
+    ):
+        # Bordure fine et discrète gris clair.
+        cadre = tk.Frame(
+            parent,
+            bg="#c9c9c9",
+            bd=0
         )
-        interieur.pack(fill="both", expand=True)
 
         etiquette = tk.Label(
-            interieur,
+            cadre,
             text=texte,
             bg=fond,
             fg=couleur,
-            font=("Segoe UI", 8, "bold" if gras else "normal"),
+            font=("Segoe UI", 9, "bold" if gras else "normal"),
             anchor="center",
-            padx=0,
-            pady=0
+            bd=0,
+            padx=1,
+            pady=3
         )
-        etiquette.pack(fill="both", expand=True, padx=0, pady=0)
+
+        etiquette.pack(
+            fill="both",
+            expand=True,
+            padx=1,
+            pady=1
+        )
 
         return cadre, etiquette
+
+    # --------------------------------------------------------
+    # BANNIERE
+    # --------------------------------------------------------
 
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
 
-        # Le bouton de retour est placé directement sur cette bannière.
+        # Aucun bouton ici : le bouton de retour reste
+        # dans la barre bleue générale de application.py.
         self.label_banniere = tk.Label(
             parent,
             bg="white",
             bd=0,
-            height=1
+            highlightthickness=0
         )
-        self.label_banniere.pack(fill="x", pady=(0, 3))
+
+        # Bannière immédiatement sous la barre de retour.
+        self.label_banniere.pack(
+            fill="x",
+            pady=(0, 3)
+        )
 
         if os.path.isfile(chemin):
             try:
@@ -116,28 +145,6 @@ class PoubellesPage:
                     parent=self.root
                 )
 
-        if self.retour_menu is not None:
-            self.bouton_retour = tk.Button(
-                self.label_banniere,
-                text="← Retour au menu",
-                command=self.retour_menu,
-                font=("Segoe UI", 9, "bold"),
-                bg="#ffffff",
-                fg="#333333",
-                activebackground="#eeeeee",
-                activeforeground="#333333",
-                relief="flat",
-                bd=0,
-                cursor="hand2",
-                padx=10,
-                pady=4
-            )
-            self.bouton_retour.place(
-                relx=0.015,
-                rely=0.5,
-                anchor="w"
-            )
-
     def redimensionner_banniere(self, evenement):
         if self.image_banniere_originale is None:
             return
@@ -150,7 +157,10 @@ class PoubellesPage:
         self.largeur_banniere = largeur
 
         image = self.image_banniere_originale
-        hauteur = max(1, int(image.height * largeur / image.width))
+
+        hauteur = int(
+            image.height * largeur / image.width
+        )
 
         image = image.resize(
             (largeur, hauteur),
@@ -158,16 +168,29 @@ class PoubellesPage:
         )
 
         self.image_banniere = ImageTk.PhotoImage(image)
+
         self.label_banniere.config(
-            image=self.image_banniere,
-            height=hauteur
+            image=self.image_banniere
         )
 
-    def creer_interface(self):
-        principal = tk.Frame(self.root, bg="white")
-        principal.pack(fill="both", expand=True, padx=10, pady=(2, 5))
+    # --------------------------------------------------------
+    # INTERFACE
+    # --------------------------------------------------------
 
-        # Bannière en haut, avec le bouton de retour directement dessus.
+    def creer_interface(self):
+        principal = tk.Frame(
+            self.root,
+            bg="white"
+        )
+
+        principal.pack(
+            fill="both",
+            expand=True,
+            padx=8,
+            pady=(0, 5)
+        )
+
+        # Bannière sur toute la largeur, sans second bouton.
         self.afficher_banniere(principal)
 
         tk.Label(
@@ -176,9 +199,13 @@ class PoubellesPage:
             font=("Segoe UI", 18, "bold"),
             fg="#794126",
             bg="white"
-        ).pack(pady=(0, 2))
+        ).pack(pady=(1, 4))
 
-        self.grille = tk.Frame(principal, bg="white")
+        # Premier tableau.
+        self.grille = tk.Frame(
+            principal,
+            bg="white"
+        )
         self.grille.pack(fill="x")
 
         entetes = ("Mois",) + COLONNES
@@ -195,53 +222,82 @@ class PoubellesPage:
                 couleur = "#b28a00"
 
             cadre, etiquette = self.creer_cellule(
-                self.grille, nom, fond, couleur, True
+                self.grille,
+                nom,
+                fond,
+                couleur,
+                True
             )
+
             cadre.grid(
-                row=0, column=c, sticky="nsew",
-                padx=0, pady=0
+                row=0,
+                column=c,
+                sticky="nsew",
+                padx=0,
+                pady=0
             )
 
         for c in range(4):
             self.grille.grid_columnconfigure(
-                c, weight=1, uniform="colonnes"
+                c,
+                weight=1,
+                uniform="colonnes"
             )
 
         for r, mois in enumerate(MOIS, start=1):
             cadre, etiquette = self.creer_cellule(
-                self.grille, mois, "#f5f5f5", "#333333", True
+                self.grille,
+                mois,
+                "#f5f5f5",
+                "#333333",
+                True
             )
+
             cadre.grid(
-                row=r, column=0, sticky="nsew",
-                padx=0, pady=0
+                row=r,
+                column=0,
+                sticky="nsew"
             )
 
             self.cellules[(mois, "Mois")] = etiquette
 
             for c, colonne in enumerate(COLONNES, start=1):
-                cadre, etiquette = self.creer_cellule(self.grille)
+                cadre, etiquette = self.creer_cellule(
+                    self.grille
+                )
+
                 cadre.grid(
-                    row=r, column=c, sticky="nsew",
-                    padx=0, pady=0
+                    row=r,
+                    column=c,
+                    sticky="nsew"
                 )
 
                 self.cellules[(mois, colonne)] = etiquette
+
                 etiquette.bind(
                     "<Double-1>",
                     lambda e, m=mois, col=colonne:
                     self.commencer_edition(m, col, "collecte")
                 )
 
-        # Récapitulatif plus discret et rapproché du premier tableau.
+        # Titre du récapitulatif plus petit.
         tk.Label(
             principal,
             text="RÉCAPITULATIF",
             font=("Segoe UI", 10, "bold"),
             fg="#794126",
             bg="white"
-        ).pack(anchor="w", pady=(3, 1))
+        ).pack(
+            anchor="w",
+            pady=(3, 1)
+        )
 
-        self.grille_recap = tk.Frame(principal, bg="white")
+        # Deuxième tableau.
+        self.grille_recap = tk.Frame(
+            principal,
+            bg="white"
+        )
+
         self.grille_recap.pack(fill="x")
 
         for c, nom in enumerate(("Indicateur",) + COLONNES):
@@ -256,20 +312,29 @@ class PoubellesPage:
                 couleur = "#b28a00"
 
             cadre, etiquette = self.creer_cellule(
-                self.grille_recap, nom, fond, couleur, True
+                self.grille_recap,
+                nom,
+                fond,
+                couleur,
+                True
             )
+
             cadre.grid(
-                row=0, column=c, sticky="nsew",
-                padx=0, pady=0
+                row=0,
+                column=c,
+                sticky="nsew"
             )
 
         for c in range(4):
             self.grille_recap.grid_columnconfigure(
-                c, weight=1, uniform="recap"
+                c,
+                weight=1,
+                uniform="recap"
             )
 
         for r, indicateur in enumerate(
-            ("Max", "Total", "Solde"), start=1
+            ("Max", "Total", "Solde"),
+            start=1
         ):
             cadre, etiquette = self.creer_cellule(
                 self.grille_recap,
@@ -278,25 +343,37 @@ class PoubellesPage:
                 "#333333",
                 True
             )
+
             cadre.grid(
-                row=r, column=0, sticky="nsew",
-                padx=0, pady=0
+                row=r,
+                column=0,
+                sticky="nsew"
             )
 
             for c, colonne in enumerate(COLONNES, start=1):
-                cadre, etiquette = self.creer_cellule(self.grille_recap)
-                cadre.grid(
-                    row=r, column=c, sticky="nsew",
-                    padx=0, pady=0
+                cadre, etiquette = self.creer_cellule(
+                    self.grille_recap
                 )
 
-                self.cellules_recap[(indicateur, colonne)] = etiquette
+                cadre.grid(
+                    row=r,
+                    column=c,
+                    sticky="nsew"
+                )
+
+                self.cellules_recap[
+                    (indicateur, colonne)
+                ] = etiquette
 
                 if indicateur == "Max":
                     etiquette.bind(
                         "<Double-1>",
                         lambda e, col=colonne:
-                        self.commencer_edition("Max", col, "maximum")
+                        self.commencer_edition(
+                            "Max",
+                            col,
+                            "maximum"
+                        )
                     )
 
         self.statut = tk.Label(
@@ -306,13 +383,22 @@ class PoubellesPage:
             fg="#777777",
             bg="white"
         )
-        self.statut.pack(anchor="w", pady=(2, 0))
+
+        self.statut.pack(
+            anchor="w",
+            pady=(2, 0)
+        )
 
         self.actualiser_tableau()
+
+    # --------------------------------------------------------
+    # SAISIE ET MODIFICATION
+    # --------------------------------------------------------
 
     def commencer_edition(self, ligne, colonne, type_edition):
         if self.edition is not None:
             self.valider_edition()
+
             if self.edition is not None:
                 return
 
@@ -324,20 +410,48 @@ class PoubellesPage:
             valeur = self.maximums[colonne]
 
         parent = etiquette.master
-        entree = tk.Entry(parent, justify="center", font=("Segoe UI", 8))
+
+        entree = tk.Entry(
+            parent,
+            justify="center",
+            font=("Segoe UI", 9)
+        )
+
         entree.insert(0, valeur)
-        entree.pack(fill="both", expand=True, padx=1, pady=0)
+        entree.pack(
+            fill="both",
+            expand=True,
+            padx=1,
+            pady=1
+        )
+
         etiquette.pack_forget()
 
         self.edition = (
-            entree, etiquette, type_edition, ligne, colonne
+            entree,
+            etiquette,
+            type_edition,
+            ligne,
+            colonne
         )
 
         entree.focus_set()
         entree.selection_range(0, tk.END)
-        entree.bind("<Return>", lambda e: self.valider_edition())
-        entree.bind("<Escape>", lambda e: self.annuler_edition())
-        entree.bind("<FocusOut>", lambda e: self.valider_edition())
+
+        entree.bind(
+            "<Return>",
+            lambda e: self.valider_edition()
+        )
+
+        entree.bind(
+            "<Escape>",
+            lambda e: self.annuler_edition()
+        )
+
+        entree.bind(
+            "<FocusOut>",
+            lambda e: self.valider_edition()
+        )
 
     def valider_edition(self):
         if self.edition is None:
@@ -359,8 +473,14 @@ class PoubellesPage:
                 return
 
         self.edition = None
+
         entree.destroy()
-        etiquette.pack(fill="both", expand=True)
+        etiquette.pack(
+            fill="both",
+            expand=True,
+            padx=1,
+            pady=1
+        )
 
         if type_edition == "collecte":
             self.donnees[ligne][colonne] = valeur
@@ -374,9 +494,20 @@ class PoubellesPage:
     def annuler_edition(self):
         if self.edition is not None:
             entree, etiquette, _, _, _ = self.edition
+
             self.edition = None
             entree.destroy()
-            etiquette.pack(fill="both", expand=True)
+
+            etiquette.pack(
+                fill="both",
+                expand=True,
+                padx=1,
+                pady=1
+            )
+
+    # --------------------------------------------------------
+    # CALCULS ET AFFICHAGE
+    # --------------------------------------------------------
 
     @staticmethod
     def nombre(valeur):
@@ -407,33 +538,55 @@ class PoubellesPage:
     def actualiser_totaux(self):
         for colonne in COLONNES:
             total = sum(
-                self.nombre(self.donnees[mois].get(colonne, ""))
+                self.nombre(
+                    self.donnees[mois].get(colonne, "")
+                )
                 for mois in MOIS
             )
 
-            maximum = self.nombre(self.maximums.get(colonne, ""))
+            maximum = self.nombre(
+                self.maximums.get(colonne, "")
+            )
+
             solde = (
                 self.formater(maximum - total)
                 if self.maximums[colonne].strip()
                 else ""
             )
 
-            self.cellules_recap[("Max", colonne)].config(
+            self.cellules_recap[
+                ("Max", colonne)
+            ].config(
                 text=self.maximums[colonne]
             )
-            self.cellules_recap[("Total", colonne)].config(
+
+            self.cellules_recap[
+                ("Total", colonne)
+            ].config(
                 text=self.formater(total)
             )
-            self.cellules_recap[("Solde", colonne)].config(
+
+            self.cellules_recap[
+                ("Solde", colonne)
+            ].config(
                 text=solde
             )
 
+    # --------------------------------------------------------
+    # CHARGEMENT DES DONNEES
+    # --------------------------------------------------------
+
     def charger_donnees(self):
         try:
-            with open(self.fichier, "r", encoding="utf-8") as fichier:
+            with open(
+                self.fichier,
+                "r",
+                encoding="utf-8"
+            ) as fichier:
                 contenu = json.load(fichier)
 
             valeurs = contenu.get("mois", {})
+
             for mois in MOIS:
                 for colonne in COLONNES:
                     self.donnees[mois][colonne] = str(
@@ -441,6 +594,7 @@ class PoubellesPage:
                     )
 
             maxima = contenu.get("max", {})
+
             for colonne in COLONNES:
                 self.maximums[colonne] = str(
                     maxima.get(colonne, "")
@@ -448,6 +602,7 @@ class PoubellesPage:
 
         except FileNotFoundError:
             pass
+
         except Exception as erreur:
             messagebox.showwarning(
                 "Chargement des collectes",
@@ -456,6 +611,10 @@ class PoubellesPage:
                 parent=self.root
             )
 
+    # --------------------------------------------------------
+    # ENREGISTREMENT AUTOMATIQUE
+    # --------------------------------------------------------
+
     def enregistrer_donnees(self):
         contenu = {
             "mois": self.donnees,
@@ -463,7 +622,11 @@ class PoubellesPage:
         }
 
         try:
-            with open(self.fichier, "w", encoding="utf-8") as fichier:
+            with open(
+                self.fichier,
+                "w",
+                encoding="utf-8"
+            ) as fichier:
                 json.dump(
                     contenu,
                     fichier,
