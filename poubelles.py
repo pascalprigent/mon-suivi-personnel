@@ -13,6 +13,7 @@ MOIS = [
 ]
 
 COLONNES = ("Vert", "Jaune", "DPT")
+INDICATEURS = ("Max", "Total", "Solde")
 FICHIER_BANNIERE = "Bannière_Poubelles.png"
 
 
@@ -57,51 +58,11 @@ class PoubellesPage:
 
         self.maximums = {col: "" for col in COLONNES}
         self.edition = None
-        self.cellules = {}
-        self.cellules_recap = {}
+        self.zones_cliquables = []
 
         self.charger_donnees()
         self.creer_interface()
         self.actualiser_totaux()
-
-    # --------------------------------------------------------
-    # CELLULES DES TABLEAUX
-    # --------------------------------------------------------
-
-    def creer_cellule(
-        self,
-        parent,
-        texte="",
-        fond="white",
-        couleur="#333333",
-        gras=False
-    ):
-        cadre = tk.Frame(
-            parent,
-            bg="#c9c9c9",
-            bd=0
-        )
-
-        etiquette = tk.Label(
-            cadre,
-            text=texte,
-            bg=fond,
-            fg=couleur,
-            font=("Segoe UI", 9, "bold" if gras else "normal"),
-            anchor="center",
-            bd=0,
-            padx=1,
-            pady=3
-        )
-
-        etiquette.pack(
-            fill="both",
-            expand=True,
-            padx=1,
-            pady=1
-        )
-
-        return cadre, etiquette
 
     # --------------------------------------------------------
     # BANNIERE
@@ -127,15 +88,12 @@ class PoubellesPage:
                 with Image.open(chemin) as image:
                     self.image_banniere_originale = image.convert("RGBA")
 
-                # Calcul immédiat avant le premier affichage pour éviter un flash différé
-                largeur_initiale = max(
-                    1,
+                largeur_initiale = (
                     self.root.winfo_width() - 16
-                    if self.root.winfo_width() > 1
-                    else self.root.winfo_reqwidth() - 16
+                    if self.root.winfo_width() > 10
+                    else 1068
                 )
-                if largeur_initiale > 10:
-                    self.appliquer_redimensionnement(largeur_initiale)
+                self.appliquer_redimensionnement(largeur_initiale, forcer=True)
 
                 self.label_banniere.bind(
                     "<Configure>",
@@ -171,13 +129,13 @@ class PoubellesPage:
             )
         )
 
-    def appliquer_redimensionnement(self, largeur):
+    def appliquer_redimensionnement(self, largeur, forcer=False):
         self.redimensionnement_en_attente = None
 
         if self.image_banniere_originale is None:
             return
 
-        if largeur <= 1 or abs(largeur - self.largeur_banniere) < 4:
+        if largeur <= 1 or (not forcer and abs(largeur - self.largeur_banniere) < 4):
             return
 
         self.largeur_banniere = largeur
@@ -224,179 +182,17 @@ class PoubellesPage:
             bg="white"
         ).pack(pady=(1, 4))
 
-        self.grille = tk.Frame(
+        self.canvas = tk.Canvas(
             principal,
-            bg="white"
+            bg="white",
+            bd=0,
+            highlightthickness=0,
+            height=465
         )
-        self.grille.pack(fill="x")
+        self.canvas.pack(fill="both", expand=True)
 
-        entetes = ("Mois",) + COLONNES
-
-        for c, nom in enumerate(entetes):
-            fond = "white"
-            couleur = "#333333"
-
-            if nom == "Vert":
-                fond = "#e2f2df"
-                couleur = "#27823b"
-            elif nom == "Jaune":
-                fond = "#fff6cf"
-                couleur = "#b28a00"
-
-            cadre, etiquette = self.creer_cellule(
-                self.grille,
-                nom,
-                fond,
-                couleur,
-                True
-            )
-
-            cadre.grid(
-                row=0,
-                column=c,
-                sticky="nsew",
-                padx=0,
-                pady=0
-            )
-
-        for c in range(4):
-            self.grille.grid_columnconfigure(
-                c,
-                weight=1,
-                uniform="colonnes"
-            )
-
-        for r, mois in enumerate(MOIS, start=1):
-            cadre, etiquette = self.creer_cellule(
-                self.grille,
-                mois,
-                "#f5f5f5",
-                "#333333",
-                True
-            )
-
-            cadre.grid(
-                row=r,
-                column=0,
-                sticky="nsew"
-            )
-
-            self.cellules[(mois, "Mois")] = etiquette
-
-            for c, colonne in enumerate(COLONNES, start=1):
-                valeur_init = self.donnees[mois].get(colonne, "")
-                cadre, etiquette = self.creer_cellule(
-                    self.grille,
-                    texte=valeur_init
-                )
-
-                cadre.grid(
-                    row=r,
-                    column=c,
-                    sticky="nsew"
-                )
-
-                self.cellules[(mois, colonne)] = etiquette
-
-                etiquette.bind(
-                    "<Double-1>",
-                    lambda e, m=mois, col=colonne:
-                    self.commencer_edition(m, col, "collecte")
-                )
-
-        tk.Label(
-            principal,
-            text="RÉCAPITULATIF",
-            font=("Segoe UI", 10, "bold"),
-            fg="#794126",
-            bg="white"
-        ).pack(
-            anchor="w",
-            pady=(3, 1)
-        )
-
-        self.grille_recap = tk.Frame(
-            principal,
-            bg="white"
-        )
-
-        self.grille_recap.pack(fill="x")
-
-        for c, nom in enumerate(("Indicateur",) + COLONNES):
-            fond = "white"
-            couleur = "#333333"
-
-            if nom == "Vert":
-                fond = "#e2f2df"
-                couleur = "#27823b"
-            elif nom == "Jaune":
-                fond = "#fff6cf"
-                couleur = "#b28a00"
-
-            cadre, etiquette = self.creer_cellule(
-                self.grille_recap,
-                nom,
-                fond,
-                couleur,
-                True
-            )
-
-            cadre.grid(
-                row=0,
-                column=c,
-                sticky="nsew"
-            )
-
-        for c in range(4):
-            self.grille_recap.grid_columnconfigure(
-                c,
-                weight=1,
-                uniform="recap"
-            )
-
-        for r, indicateur in enumerate(
-            ("Max", "Total", "Solde"),
-            start=1
-        ):
-            cadre, etiquette = self.creer_cellule(
-                self.grille_recap,
-                indicateur,
-                "#f5f5f5",
-                "#333333",
-                True
-            )
-
-            cadre.grid(
-                row=r,
-                column=0,
-                sticky="nsew"
-            )
-
-            for c, colonne in enumerate(COLONNES, start=1):
-                cadre, etiquette = self.creer_cellule(
-                    self.grille_recap
-                )
-
-                cadre.grid(
-                    row=r,
-                    column=c,
-                    sticky="nsew"
-                )
-
-                self.cellules_recap[
-                    (indicateur, colonne)
-                ] = etiquette
-
-                if indicateur == "Max":
-                    etiquette.bind(
-                        "<Double-1>",
-                        lambda e, col=colonne:
-                        self.commencer_edition(
-                            "Max",
-                            col,
-                            "maximum"
-                        )
-                    )
+        self.canvas.bind("<Configure>", lambda e: self.redessiner_tout())
+        self.canvas.bind("<Double-1>", self.sur_double_clic)
 
         self.statut = tk.Label(
             principal,
@@ -411,73 +207,230 @@ class PoubellesPage:
             pady=(2, 0)
         )
 
+        self.redessiner_tout()
+
+    # --------------------------------------------------------
+    # DESSIN DES TABLEAUX SUR CANVAS
+    # --------------------------------------------------------
+
+    @staticmethod
+    def _couleurs_colonne(nom):
+        if nom == "Vert":
+            return "#e2f2df", "#27823b"
+        if nom == "Jaune":
+            return "#fff6cf", "#b28a00"
+        return "white", "#333333"
+
+    def _dessiner_ligne(
+        self,
+        x0,
+        y0,
+        largeur_totale,
+        hauteur_ligne,
+        valeurs,
+        fonds,
+        couleurs,
+        gras_par_colonne,
+        actions_par_colonne=None
+    ):
+        nb_cols = len(valeurs)
+        largeur_col = largeur_totale / nb_cols
+        y1 = y0 + hauteur_ligne
+
+        for i in range(nb_cols):
+            cx0 = x0 + i * largeur_col
+            cx1 = x0 + (i + 1) * largeur_col
+            fond = fonds[i]
+            couleur = couleurs[i]
+            gras = gras_par_colonne[i]
+
+            self.canvas.create_rectangle(
+                cx0,
+                y0,
+                cx1,
+                y1,
+                fill=fond,
+                outline="#c9c9c9",
+                width=1
+            )
+
+            police = ("Segoe UI", 9, "bold" if gras else "normal")
+            self.canvas.create_text(
+                (cx0 + cx1) / 2,
+                (y0 + y1) / 2,
+                text=str(valeurs[i]),
+                fill=couleur,
+                font=police
+            )
+
+            if actions_par_colonne and actions_par_colonne[i] is not None:
+                self.zones_cliquables.append(
+                    (cx0, y0, cx1, y1, actions_par_colonne[i])
+                )
+
+        return y1
+
+    def redessiner_tout(self):
+        self.annuler_edition()
+        self.canvas.delete("all")
+        self.zones_cliquables.clear()
+
+        largeur = max(
+            400,
+            self.canvas.winfo_width()
+            if self.canvas.winfo_width() > 10
+            else (self.root.winfo_width() - 16 if self.root.winfo_width() > 10 else 1068)
+        )
+
+        hauteur_ligne = 22
+        y = 2
+
+        # En-tête collectes
+        entetes = ("Mois",) + COLONNES
+        fonds_entete = []
+        couleurs_entete = []
+        for nom in entetes:
+            f, c = self._couleurs_colonne(nom)
+            fonds_entete.append(f)
+            couleurs_entete.append(c)
+
+        y = self._dessiner_ligne(
+            0, y, largeur, hauteur_ligne,
+            entetes, fonds_entete, couleurs_entete,
+            [True, True, True, True]
+        )
+
+        # 12 mois
+        for mois in MOIS:
+            vals = [mois] + [self.donnees[mois].get(col, "") for col in COLONNES]
+            fonds = ["#f5f5f5", "white", "white", "white"]
+            couleurs = ["#333333", "#333333", "#333333", "#333333"]
+            gras = [True, False, False, False]
+            actions = [
+                None,
+                (mois, COLONNES[0], "collecte"),
+                (mois, COLONNES[1], "collecte"),
+                (mois, COLONNES[2], "collecte"),
+            ]
+            y = self._dessiner_ligne(
+                0, y, largeur, hauteur_ligne,
+                vals, fonds, couleurs, gras, actions
+            )
+
+        # Titre RÉCAPITULATIF
+        y += 8
+        self.canvas.create_text(
+            0,
+            y + 8,
+            text="RÉCAPITULATIF",
+            fill="#794126",
+            font=("Segoe UI", 10, "bold"),
+            anchor="w"
+        )
+        y += 20
+
+        # En-tête récapitulatif
+        entetes_recap = ("Indicateur",) + COLONNES
+        y = self._dessiner_ligne(
+            0, y, largeur, hauteur_ligne,
+            entetes_recap, fonds_entete, couleurs_entete,
+            [True, True, True, True]
+        )
+
+        # Calcul des totaux et soldes
+        totaux = {}
+        soldes = {}
+        for colonne in COLONNES:
+            total = sum(
+                self.nombre(self.donnees[mois].get(colonne, ""))
+                for mois in MOIS
+            )
+            maximum = self.nombre(self.maximums.get(colonne, ""))
+            solde = (
+                self.formater(maximum - total)
+                if self.maximums[colonne].strip()
+                else ""
+            )
+            totaux[colonne] = self.formater(total)
+            soldes[colonne] = solde
+
+        for indicateur in INDICATEURS:
+            if indicateur == "Max":
+                vals = ["Max"] + [self.maximums[col] for col in COLONNES]
+                actions = [
+                    None,
+                    ("Max", COLONNES[0], "maximum"),
+                    ("Max", COLONNES[1], "maximum"),
+                    ("Max", COLONNES[2], "maximum"),
+                ]
+            elif indicateur == "Total":
+                vals = ["Total"] + [totaux[col] for col in COLONNES]
+                actions = None
+            else:
+                vals = ["Solde"] + [soldes[col] for col in COLONNES]
+                actions = None
+
+            y = self._dessiner_ligne(
+                0, y, largeur, hauteur_ligne,
+                vals,
+                ["#f5f5f5", "white", "white", "white"],
+                ["#333333", "#333333", "#333333", "#333333"],
+                [True, False, False, False],
+                actions
+            )
+
+        self.canvas.config(height=int(y + 4))
+
     # --------------------------------------------------------
     # SAISIE ET MODIFICATION
     # --------------------------------------------------------
 
-    def commencer_edition(self, ligne, colonne, type_edition):
+    def sur_double_clic(self, evenement):
+        x, y = evenement.x, evenement.y
+        for x0, y0, x1, y1, action in self.zones_cliquables:
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                ligne, colonne, type_edition = action
+                self.commencer_edition(ligne, colonne, type_edition, (x0, y0, x1, y1))
+                break
+
+    def commencer_edition(self, ligne, colonne, type_edition, coords):
         if self.edition is not None:
             self.valider_edition()
-
             if self.edition is not None:
                 return
 
         if type_edition == "collecte":
-            etiquette = self.cellules[(ligne, colonne)]
             valeur = self.donnees[ligne][colonne]
         else:
-            etiquette = self.cellules_recap[("Max", colonne)]
             valeur = self.maximums[colonne]
 
-        parent = etiquette.master
-
+        x0, y0, x1, y1 = coords
         entree = tk.Entry(
-            parent,
+            self.canvas,
             justify="center",
             font=("Segoe UI", 9)
         )
-
         entree.insert(0, valeur)
-        entree.pack(
-            fill="both",
-            expand=True,
-            padx=1,
-            pady=1
+        entree.place(
+            x=x0 + 1,
+            y=y0 + 1,
+            width=max(20, (x1 - x0) - 2),
+            height=max(16, (y1 - y0) - 2)
         )
 
-        etiquette.pack_forget()
-
-        self.edition = (
-            entree,
-            etiquette,
-            type_edition,
-            ligne,
-            colonne
-        )
+        self.edition = (entree, type_edition, ligne, colonne)
 
         entree.focus_set()
         entree.selection_range(0, tk.END)
-
-        entree.bind(
-            "<Return>",
-            lambda e: self.valider_edition()
-        )
-
-        entree.bind(
-            "<Escape>",
-            lambda e: self.annuler_edition()
-        )
-
-        entree.bind(
-            "<FocusOut>",
-            lambda e: self.valider_edition()
-        )
+        entree.bind("<Return>", lambda e: self.valider_edition())
+        entree.bind("<Escape>", lambda e: self.annuler_edition())
+        entree.bind("<FocusOut>", lambda e: self.valider_edition())
 
     def valider_edition(self):
         if self.edition is None:
             return
 
-        entree, etiquette, type_edition, ligne, colonne = self.edition
+        entree, type_edition, ligne, colonne = self.edition
         valeur = entree.get().strip().replace(",", ".")
 
         if valeur:
@@ -493,40 +446,24 @@ class PoubellesPage:
                 return
 
         self.edition = None
-
         entree.destroy()
-        etiquette.pack(
-            fill="both",
-            expand=True,
-            padx=1,
-            pady=1
-        )
 
         if type_edition == "collecte":
             self.donnees[ligne][colonne] = valeur
         else:
             self.maximums[colonne] = valeur
 
-        self.actualiser_tableau()
-        self.actualiser_totaux()
+        self.redessiner_tout()
         self.enregistrer_donnees()
 
     def annuler_edition(self):
         if self.edition is not None:
-            entree, etiquette, _, _, _ = self.edition
-
+            entree, _, _, _ = self.edition
             self.edition = None
             entree.destroy()
 
-            etiquette.pack(
-                fill="both",
-                expand=True,
-                padx=1,
-                pady=1
-            )
-
     # --------------------------------------------------------
-    # CALCULS ET AFFICHAGE
+    # CALCULS, CHARGEMENT ET ENREGISTREMENT
     # --------------------------------------------------------
 
     @staticmethod
@@ -549,49 +486,10 @@ class PoubellesPage:
         )
 
     def actualiser_tableau(self):
-        for mois in MOIS:
-            for colonne in COLONNES:
-                nouveau_texte = self.donnees[mois].get(colonne, "")
-                etiquette = self.cellules[(mois, colonne)]
-                if etiquette.cget("text") != nouveau_texte:
-                    etiquette.config(text=nouveau_texte)
+        self.redessiner_tout()
 
     def actualiser_totaux(self):
-        for colonne in COLONNES:
-            total = sum(
-                self.nombre(
-                    self.donnees[mois].get(colonne, "")
-                )
-                for mois in MOIS
-            )
-
-            maximum = self.nombre(
-                self.maximums.get(colonne, "")
-            )
-
-            solde = (
-                self.formater(maximum - total)
-                if self.maximums[colonne].strip()
-                else ""
-            )
-
-            max_texte = self.maximums[colonne]
-            total_texte = self.formater(total)
-
-            cell_max = self.cellules_recap[("Max", colonne)]
-            cell_total = self.cellules_recap[("Total", colonne)]
-            cell_solde = self.cellules_recap[("Solde", colonne)]
-
-            if cell_max.cget("text") != max_texte:
-                cell_max.config(text=max_texte)
-            if cell_total.cget("text") != total_texte:
-                cell_total.config(text=total_texte)
-            if cell_solde.cget("text") != solde:
-                cell_solde.config(text=solde)
-
-    # --------------------------------------------------------
-    # CHARGEMENT DES DONNEES
-    # --------------------------------------------------------
+        self.redessiner_tout()
 
     def charger_donnees(self):
         try:
@@ -627,10 +525,6 @@ class PoubellesPage:
                 + str(erreur),
                 parent=self.root
             )
-
-    # --------------------------------------------------------
-    # ENREGISTREMENT AUTOMATIQUE
-    # --------------------------------------------------------
 
     def enregistrer_donnees(self):
         contenu = {
