@@ -399,7 +399,7 @@ class PoubellesPage:
             pady=(2, 0)
         )
 
-        self.actualiser_tableau()
+        # self.actualiser_tableau()
 
     # --------------------------------------------------------
     # SAISIE ET MODIFICATION
