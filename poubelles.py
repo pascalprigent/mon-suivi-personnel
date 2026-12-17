@@ -93,7 +93,7 @@ class PoubellesPage:
 
         self.label_banniere.pack(
             fill="x",
-            pady=(0, 2)
+            pady=(0, 3)
         )
 
         if callable(self.retour_menu):
@@ -188,7 +188,7 @@ class PoubellesPage:
             fill="both",
             expand=True,
             padx=8,
-            pady=(0, 4)
+            pady=(0, 5)
         )
 
         self.afficher_banniere(principal)
@@ -206,7 +206,7 @@ class PoubellesPage:
             bg="white",
             bd=0,
             highlightthickness=0,
-            height=495
+            height=465
         )
         self.canvas.pack(fill="both", expand=True)
 
@@ -294,14 +294,18 @@ class PoubellesPage:
         self.canvas.delete("all")
         self.zones_cliquables.clear()
 
-        largeur = max(
+        largeur_canvas = max(
             400,
             self.canvas.winfo_width()
             if self.canvas.winfo_width() > 10
             else (self.root.winfo_width() - 16 if self.root.winfo_width() > 10 else 1068)
         )
 
-        hauteur_ligne = 24
+        # Réduit de moitié la largeur des 4 colonnes et centre avec des marges blanches
+        largeur = largeur_canvas / 2
+        x0 = (largeur_canvas - largeur) / 2
+
+        hauteur_ligne = 22
         y = 2
 
         # En-tête collectes
@@ -314,7 +318,7 @@ class PoubellesPage:
             couleurs_entete.append(c)
 
         y = self._dessiner_ligne(
-            0, y, largeur, hauteur_ligne,
+            x0, y, largeur, hauteur_ligne,
             entetes, fonds_entete, couleurs_entete,
             [True, True, True, True]
         )
@@ -332,17 +336,28 @@ class PoubellesPage:
                 (mois, COLONNES[2], "collecte"),
             ]
             y = self._dessiner_ligne(
-                0, y, largeur, hauteur_ligne,
+                x0, y, largeur, hauteur_ligne,
                 vals, fonds, couleurs, gras, actions
             )
 
         # Espace réduit entre les deux tableaux
         y += 4
 
-        # En-tête récapitulatif (colonnes 2, 3 et 4 en gras)
-        entetes_recap = ("RECAPITULATIF",) + COLONNES
+        # Titre RÉCAPITULATIF centré avec le tableau
+        self.canvas.create_text(
+            x0,
+            y + 8,
+            text="RÉCAPITULATIF",
+            fill="#794126",
+            font=("Segoe UI", 10, "bold"),
+            anchor="w"
+        )
+        y += 20
+
+        # En-tête récapitulatif
+        entetes_recap = ("Indicateur",) + COLONNES
         y = self._dessiner_ligne(
-            0, y, largeur, hauteur_ligne,
+            x0, y, largeur, hauteur_ligne,
             entetes_recap, fonds_entete, couleurs_entete,
             [True, True, True, True]
         )
@@ -381,7 +396,7 @@ class PoubellesPage:
                 actions = None
 
             y = self._dessiner_ligne(
-                0, y, largeur, hauteur_ligne,
+                x0, y, largeur, hauteur_ligne,
                 vals,
                 ["#f5f5f5", "white", "white", "white"],
                 ["#333333", "#333333", "#333333", "#333333"],
@@ -566,3 +581,4 @@ class PoubellesPage:
                 + str(erreur),
                 parent=self.root
             )
+```[cite: 2]
