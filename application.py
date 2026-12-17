@@ -80,13 +80,14 @@ def centrer_fenetre(fenetre):
 
 
 # ============================================================
-# MENU PRINCIPAL (FENETRE UNIQUE)
+# MENU PRINCIPAL
 # ============================================================
 
 class MenuPrincipal:
 
     def __init__(self, root):
         self.root = root
+        self.fenetre_active = None
         self.application_laboratoire = None
         self.image_banniere = None
 
@@ -95,49 +96,11 @@ class MenuPrincipal:
         self.root.minsize(950, 700)
 
         centrer_fenetre(self.root)
-
-        # Conteneur unique : toutes les pages s'affichent ici
-        self.conteneur = tk.Frame(self.root, bg="white")
-        self.conteneur.pack(fill="both", expand=True)
-
-        self.afficher_menu()
+        self.creer_interface()
 
         self.root.protocol(
             "WM_DELETE_WINDOW",
             self.quitter
-        )
-
-    def vider_conteneur(self):
-        self.application_laboratoire = None
-        for widget in self.conteneur.winfo_children():
-            widget.destroy()
-
-    def creer_barre_retour(self, parent):
-        barre = tk.Frame(
-            parent,
-            bg="#eaf4fc",
-            height=52
-        )
-        barre.pack(fill="x")
-        barre.pack_propagate(False)
-
-        tk.Button(
-            barre,
-            text="↩  Retour au menu",
-            command=self.retour_menu,
-            font=("Segoe UI", 10, "bold"),
-            fg=BLEU_FONCE,
-            bg="white",
-            activebackground="#dceeff",
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            padx=14,
-            pady=7
-        ).pack(
-            side="left",
-            padx=12,
-            pady=7
         )
 
     def creer_banniere(self, parent):
@@ -150,7 +113,8 @@ class MenuPrincipal:
             bg="#f5e8dc",
             height=hauteur_banniere,
             highlightthickness=1,
-            highlightbackground="#e2c7b1"
+            highlightbackground="#e2c7b1",
+            cursor="hand2"
         )
         cadre.pack(
             fill="x",
@@ -158,6 +122,7 @@ class MenuPrincipal:
             pady=(22, 12)
         )
         cadre.pack_propagate(False)
+        cadre.bind("<Button-1>", lambda e: self.quitter())
 
         chemin_image = chemin_ressource(FICHIER_BANNIERE_MENU)
 
@@ -180,13 +145,16 @@ class MenuPrincipal:
                     image_redimensionnee
                 )
 
-                tk.Label(
+                label_banniere = tk.Label(
                     cadre,
                     image=self.image_banniere,
                     bg="#f5e8dc",
                     bd=0,
-                    highlightthickness=0
-                ).pack(fill="both", expand=True)
+                    highlightthickness=0,
+                    cursor="hand2"
+                )
+                label_banniere.pack(fill="both", expand=True)
+                label_banniere.bind("<Button-1>", lambda e: self.quitter())
 
                 return cadre
 
@@ -196,9 +164,11 @@ class MenuPrincipal:
         dessin = tk.Canvas(
             cadre,
             bg="#f5e8dc",
-            highlightthickness=0
+            highlightthickness=0,
+            cursor="hand2"
         )
         dessin.pack(fill="both", expand=True)
+        dessin.bind("<Button-1>", lambda e: self.quitter())
         dessin.create_text(
             largeur_banniere // 2,
             hauteur_banniere // 2,
@@ -209,14 +179,11 @@ class MenuPrincipal:
 
         return cadre
 
-    def afficher_menu(self):
-        self.vider_conteneur()
-        self.root.title("Mon suivi personnel - Menus")
-
-        self.creer_banniere(self.conteneur)
+    def creer_interface(self):
+        self.creer_banniere(self.root)
 
         tk.Label(
-            self.conteneur,
+            self.root,
             text="Bienvenue",
             font=("Segoe UI", 23, "bold"),
             fg=BRUN_FONCE,
@@ -224,7 +191,7 @@ class MenuPrincipal:
         ).pack(pady=(15, 5))
 
         tk.Label(
-            self.conteneur,
+            self.root,
             text="Choisissez votre espace de suivi",
             font=("Segoe UI", 12),
             fg="#777777",
@@ -232,7 +199,7 @@ class MenuPrincipal:
         ).pack(pady=(0, 22))
 
         cadre_boutons = tk.Frame(
-            self.conteneur,
+            self.root,
             bg="white"
         )
         cadre_boutons.pack(
@@ -273,20 +240,64 @@ class MenuPrincipal:
             )
 
         tk.Label(
-            self.conteneur,
+            self.root,
             text="Mon suivi personnel",
             font=("Segoe UI", 9),
             fg="#999999",
             bg="white"
         ).pack(pady=(5, 12))
 
+    def ouvrir_page(self, titre, afficher_retour=True):
+        self.root.withdraw()
+
+        page = tk.Toplevel(self.root)
+        page.title(titre)
+        page.configure(bg="white")
+        page.minsize(950, 700)
+
+        centrer_fenetre(page)
+        self.fenetre_active = page
+
+        if afficher_retour:
+            barre = tk.Frame(
+                page,
+                bg="#eaf4fc",
+                height=52
+            )
+            barre.pack(fill="x")
+            barre.pack_propagate(False)
+
+            tk.Button(
+                barre,
+                text="↩  Retour au menu",
+                command=self.retour_menu,
+                font=("Segoe UI", 10, "bold"),
+                fg=BLEU_FONCE,
+                bg="white",
+                activebackground="#dceeff",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                padx=14,
+                pady=7
+            ).pack(
+                side="left",
+                padx=12,
+                pady=7
+            )
+
+        page.protocol(
+            "WM_DELETE_WINDOW",
+            self.retour_menu
+        )
+
+        return page
+
     def ouvrir_edf(self):
-        self.vider_conteneur()
-        self.root.title("Conso EDF")
-        self.creer_barre_retour(self.conteneur)
+        page = self.ouvrir_page("Conso EDF")
 
         tk.Label(
-            self.conteneur,
+            page,
             text="CONSO EDF",
             font=("Segoe UI", 24, "bold"),
             fg=BLEU_FONCE,
@@ -294,7 +305,7 @@ class MenuPrincipal:
         ).pack(pady=70)
 
         tk.Label(
-            self.conteneur,
+            page,
             text="Espace de suivi de la consommation électrique",
             font=("Segoe UI", 13),
             fg="#777777",
@@ -302,7 +313,7 @@ class MenuPrincipal:
         ).pack()
 
         tk.Label(
-            self.conteneur,
+            page,
             text="Cette page sera aménagée prochainement.",
             font=("Segoe UI", 11),
             fg="#999999",
@@ -310,26 +321,43 @@ class MenuPrincipal:
         ).pack(pady=18)
 
     def ouvrir_poubelles(self):
-        self.vider_conteneur()
-        self.root.title("Poubelles")
-        PoubellesPage(self.conteneur, retour_menu=self.retour_menu)
-       
-    def ouvrir_laboratoire(self):
-        self.vider_conteneur()
-        self.root.title("Laboratoire")
+        page = self.ouvrir_page("Poubelles")
+        PoubellesPage(page, retour_menu=self.retour_menu)
 
+    def ouvrir_laboratoire(self):
         # Pas de barre de retour séparée :
-        # le bouton est directement sur la bannière.
+        # le bouton sera directement sur la bannière.
+        page = self.ouvrir_page(
+            "Laboratoire",
+            afficher_retour=False
+        )
+
         self.application_laboratoire = Application(
-            self.conteneur,
+            page,
             retour_menu=self.retour_menu,
             afficher_barre_retour=False
         )
 
     def retour_menu(self):
-        self.afficher_menu()
+        if self.fenetre_active is not None:
+            try:
+                self.fenetre_active.destroy()
+            except tk.TclError:
+                pass
+
+        self.fenetre_active = None
+        self.application_laboratoire = None
+
+        self.root.deiconify()
+        centrer_fenetre(self.root)
 
     def quitter(self):
+        if self.fenetre_active is not None:
+            try:
+                self.fenetre_active.destroy()
+            except tk.TclError:
+                pass
+        self.root.quit()
         self.root.destroy()
 
 
@@ -358,9 +386,14 @@ class Application:
 
         self.charger_parametres()
 
+        self.root.title("Laboratoire")
+        self.root.configure(bg="white")
+        self.root.minsize(950, 700)
+
         # Le bouton de retour est désormais intégré à la bannière.
         self.creer_interface()
         self.charger_dernier_fichier()
+        centrer_fenetre(self.root)
 
         self.root.after(
             500,
@@ -1379,6 +1412,10 @@ class Application:
                 str(erreur)
             )
 
+    def memoriser_fichier(self):
+        self.parametres["dernier_fichier"] = self.fichier
+        self.enregistrer_parametres()
+
     # --------------------------------------------------------
     # SUPPRESSION
     # --------------------------------------------------------
@@ -1746,3 +1783,6 @@ if __name__ == "__main__":
     fenetre = tk.Tk()
     application = MenuPrincipal(fenetre)
     fenetre.mainloop()
+```[cite: 1]
+
+*Note :* pensez à supprimer `from poubelles import PoubellesPage` si vous avez retiré `poubelles.py` de votre dépôt, sinon Python lèvera une erreur `ModuleNotFoundError` au lancement[cite: 1].
