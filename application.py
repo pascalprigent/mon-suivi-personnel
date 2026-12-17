@@ -241,9 +241,8 @@ class MenuPrincipal:
         ).pack(pady=(5, 12))
 
     def ouvrir_page(self, titre, afficher_retour=True):
-        self.root.withdraw()
-
         page = tk.Toplevel(self.root)
+        page.withdraw()
         page.title(titre)
         page.configure(bg="white")
         page.minsize(950, 700)
@@ -285,6 +284,12 @@ class MenuPrincipal:
         )
 
         return page
+
+    def afficher_page(self, page):
+        page.update_idletasks()
+        self.root.withdraw()
+        page.deiconify()
+
     def ouvrir_edf(self):
         page = self.ouvrir_page("Conso EDF")
 
@@ -312,9 +317,12 @@ class MenuPrincipal:
             bg="white"
         ).pack(pady=18)
 
+        self.afficher_page(page)
+
     def ouvrir_poubelles(self):
         page = self.ouvrir_page("Poubelles")
         PoubellesPage(page, retour_menu=self.retour_menu)
+        self.afficher_page(page)
 
     def ouvrir_laboratoire(self):
         # Pas de barre de retour séparée :
@@ -329,6 +337,7 @@ class MenuPrincipal:
             retour_menu=self.retour_menu,
             afficher_barre_retour=False
         )
+        self.afficher_page(page)
 
     def retour_menu(self):
         if self.fenetre_active is not None:
@@ -341,7 +350,6 @@ class MenuPrincipal:
         self.application_laboratoire = None
 
         self.root.deiconify()
-        centrer_fenetre(self.root)
 
     def quitter(self):
         if self.fenetre_active is not None:
@@ -627,6 +635,7 @@ class Application:
             )
 
         return ImageTk.PhotoImage(image)
+
     # --------------------------------------------------------
     # PARAMETRES
     # --------------------------------------------------------
@@ -1078,6 +1087,7 @@ class Application:
                 "Le fichier n'a pas pu être importé.\n\n"
                 + str(erreur)
             )
+
     # --------------------------------------------------------
     # DATES ET TRI
     # --------------------------------------------------------
@@ -1400,10 +1410,6 @@ class Application:
                 "Erreur",
                 str(erreur)
             )
-
-    def memoriser_fichier(self):
-        self.parametres["dernier_fichier"] = self.fichier
-        self.enregistrer_parametres()
 
     # --------------------------------------------------------
     # SUPPRESSION
