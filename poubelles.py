@@ -49,7 +49,6 @@ class PoubellesPage:
         self.image_banniere = None
         self.image_banniere_originale = None
         self.largeur_banniere = 0
-        self.redimensionnement_en_attente = None
 
         self.donnees = {
             mois: {col: "" for col in COLONNES}
@@ -123,10 +122,29 @@ class PoubellesPage:
             pady=(0, 3)
         )
 
+        # Bouton de retour directement sur la bannière.
+        if self.retour_menu is not None:
+            self.bouton_retour = tk.Button(
+                self.label_banniere,
+                text="↶",
+                command=self.retour_menu,
+                font=("Segoe UI", 17, "bold"),
+                fg="#794126",
+                bg="white",
+                activebackground="#f0e5dc",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                width=2,
+                height=1
+            )
+            self.bouton_retour.place(x=12, y=12)
+
         if os.path.isfile(chemin):
             try:
-                with Image.open(chemin) as image:
-                    self.image_banniere_originale = image.convert("RGBA")
+                self.image_banniere_originale = Image.open(
+                    chemin
+                ).convert("RGBA")
 
                 self.label_banniere.bind(
                     "<Configure>",
@@ -150,29 +168,6 @@ class PoubellesPage:
         if largeur <= 1 or largeur == self.largeur_banniere:
             return
 
-        # On attend la fin des changements de taille
-        # avant de recalculer l'image.
-        if self.redimensionnement_en_attente is not None:
-            self.label_banniere.after_cancel(
-                self.redimensionnement_en_attente
-            )
-
-        self.redimensionnement_en_attente = (
-            self.label_banniere.after(
-                100,
-                lambda l=largeur: self.appliquer_redimensionnement(l)
-            )
-        )
-
-    def appliquer_redimensionnement(self, largeur):
-        self.redimensionnement_en_attente = None
-
-        if self.image_banniere_originale is None:
-            return
-
-        if largeur <= 1 or largeur == self.largeur_banniere:
-            return
-
         self.largeur_banniere = largeur
 
         image = self.image_banniere_originale
@@ -183,7 +178,7 @@ class PoubellesPage:
 
         image = image.resize(
             (largeur, hauteur),
-            getattr(Image, "Resampling", Image).BILINEAR
+            getattr(Image, "Resampling", Image).LANCZOS
         )
 
         self.image_banniere = ImageTk.PhotoImage(image)
