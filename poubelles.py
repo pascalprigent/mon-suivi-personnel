@@ -126,17 +126,17 @@ class PoubellesPage:
         if self.retour_menu is not None:
             self.bouton_retour = tk.Button(
                 self.label_banniere,
-                text="↩ Retour au menu",
+                text="↶",
                 command=self.retour_menu,
-                font=("Segoe UI", 10, "bold"),
+                font=("Segoe UI", 17, "bold"),
                 fg="#794126",
                 bg="white",
                 activebackground="#f0e5dc",
                 relief="flat",
                 bd=0,
                 cursor="hand2",
-                padx=12,
-                pady=6
+                width=2,
+                height=1
             )
             self.bouton_retour.place(x=12, y=12)
 
