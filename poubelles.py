@@ -1,8 +1,10 @@
 
 import json
 import os
+import sys
 import tkinter as tk
 from tkinter import messagebox
+from PIL import Image, ImageTk
 
 
 MOIS = [
@@ -12,6 +14,7 @@ MOIS = [
 ]
 
 COLONNES = ("Vert", "Jaune", "DPT")
+FICHIER_BANNIERE = "Bannière_Poubelles.png"
 
 
 def chemin_donnees():
@@ -21,11 +24,25 @@ def chemin_donnees():
     return os.path.join(dossier, "poubelles.json")
 
 
+def chemin_ressource(nom):
+    dossier_script = os.path.dirname(os.path.abspath(__file__))
+    candidats = [
+        os.path.join(dossier_script, nom),
+        os.path.join(getattr(sys, "_MEIPASS", dossier_script), nom),
+        os.path.join(os.getcwd(), nom),
+    ]
+    for chemin in candidats:
+        if os.path.isfile(chemin):
+            return chemin
+    return candidats[0]
+
+
 class PoubellesPage:
     def __init__(self, root, retour_menu=None):
         self.root = root
         self.retour_menu = retour_menu
         self.fichier = chemin_donnees()
+        self.image_banniere = None
 
         self.donnees = {
             mois: {col: "" for col in COLONNES}
@@ -42,13 +59,7 @@ class PoubellesPage:
 
     def creer_cellule(self, parent, texte="", fond="white",
                       couleur="#333333", gras=False):
-        cadre = tk.Frame(
-            parent,
-            bg="#777777",
-            bd=0,
-            highlightthickness=0
-        )
-        cadre.grid_propagate(False)
+        cadre = tk.Frame(parent, bg="#777777", bd=0)
 
         interieur = tk.Frame(
             cadre,
@@ -70,9 +81,40 @@ class PoubellesPage:
 
         return cadre, etiquette
 
+    def afficher_banniere(self, parent):
+        chemin = chemin_ressource(FICHIER_BANNIERE)
+
+        if not os.path.isfile(chemin):
+            return
+
+        try:
+            image = Image.open(chemin).convert("RGBA")
+            image.thumbnail(
+                (1000, 180),
+                getattr(Image, "Resampling", Image).LANCZOS
+            )
+
+            self.image_banniere = ImageTk.PhotoImage(image)
+
+            tk.Label(
+                parent,
+                image=self.image_banniere,
+                bg="white",
+                bd=0
+            ).pack(pady=(0, 12))
+
+        except Exception as erreur:
+            messagebox.showwarning(
+                "Bannière",
+                "La bannière n'a pas pu être affichée.\n\n" + str(erreur),
+                parent=self.root
+            )
+
     def creer_interface(self):
         principal = tk.Frame(self.root, bg="white")
         principal.pack(fill="both", expand=True, padx=28, pady=(12, 18))
+
+        self.afficher_banniere(principal)
 
         tk.Label(
             principal,
@@ -80,7 +122,7 @@ class PoubellesPage:
             font=("Segoe UI", 22, "bold"),
             fg="#794126",
             bg="white"
-        ).pack(pady=(4, 5))
+        ).pack(pady=(0, 5))
 
         tk.Label(
             principal,
@@ -94,6 +136,7 @@ class PoubellesPage:
         self.grille.pack(fill="x")
 
         entetes = ("Mois",) + COLONNES
+
         for c, nom in enumerate(entetes):
             fond = "white"
             couleur = "#333333"
@@ -111,7 +154,9 @@ class PoubellesPage:
             cadre.grid(row=0, column=c, sticky="nsew", ipadx=4, ipady=7)
 
         for c in range(4):
-            self.grille.grid_columnconfigure(c, weight=1, uniform="colonnes")
+            self.grille.grid_columnconfigure(
+                c, weight=1, uniform="colonnes"
+            )
 
         for r, mois in enumerate(MOIS, start=1):
             cadre, etiquette = self.creer_cellule(
