@@ -312,9 +312,8 @@ class MenuPrincipal:
     def ouvrir_poubelles(self):
         self.vider_conteneur()
         self.root.title("Poubelles")
-        self.creer_barre_retour(self.conteneur)
         PoubellesPage(self.conteneur, retour_menu=self.retour_menu)
-
+       
     def ouvrir_laboratoire(self):
         self.vider_conteneur()
         self.root.title("Laboratoire")
