@@ -80,7 +80,7 @@ class PoubellesPage:
 
         self.label_banniere.pack(
             fill="x",
-            pady=(0, 3)
+            pady=(0, 2)
         )
 
         if os.path.isfile(chemin):
@@ -169,7 +169,7 @@ class PoubellesPage:
             fill="both",
             expand=True,
             padx=8,
-            pady=(0, 5)
+            pady=(0, 4)
         )
 
         self.afficher_banniere(principal)
