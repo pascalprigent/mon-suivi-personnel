@@ -1,3 +1,4 @@
+
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json
@@ -15,6 +16,7 @@ from PIL import Image, ImageTk, ImageDraw
 
 LARGEUR = 1100
 HAUTEUR = 780
+HAUTEUR_BANNIERE = 230
 
 CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
 CHAMPS_GRAPHIQUE = ["HG", "LDL", "CHL"]
@@ -40,7 +42,6 @@ def dossier_application():
 
 
 def chemin_ressource(nom_fichier):
-    """Recherche un fichier d'abord à côté du programme, puis dans le dossier utilisateur."""
     dossier_script = os.path.dirname(os.path.abspath(__file__))
     candidats = [
         os.path.join(dossier_script, nom_fichier),
@@ -60,17 +61,9 @@ FICHIER_PARAMETRES = os.path.join(
 
 def centrer_fenetre(fenetre):
     fenetre.update_idletasks()
-    x = max(
-        0,
-        (fenetre.winfo_screenwidth() - LARGEUR) // 2
-    )
-    y = max(
-        0,
-        (fenetre.winfo_screenheight() - HAUTEUR) // 2 - 30
-    )
-    fenetre.geometry(
-        f"{LARGEUR}x{HAUTEUR}+{x}+{y}"
-    )
+    x = max(0, (fenetre.winfo_screenwidth() - LARGEUR) // 2)
+    y = max(0, (fenetre.winfo_screenheight() - HAUTEUR) // 2 - 30)
+    fenetre.geometry(f"{LARGEUR}x{HAUTEUR}+{x}+{y}")
 
 
 # ============================================================
@@ -90,7 +83,6 @@ class MenuPrincipal:
         self.root.minsize(950, 700)
 
         centrer_fenetre(self.root)
-
         self.creer_interface()
 
         self.root.protocol(
@@ -99,7 +91,7 @@ class MenuPrincipal:
         )
 
     def creer_banniere(self, parent):
-        hauteur_banniere = 230
+        hauteur_banniere = HAUTEUR_BANNIERE
         padx_banniere = 22
         largeur_banniere = LARGEUR - 2 * padx_banniere
 
@@ -134,7 +126,9 @@ class MenuPrincipal:
                     (largeur_banniere, hauteur_banniere),
                     resample
                 )
-                self.image_banniere = ImageTk.PhotoImage(image_redimensionnee)
+                self.image_banniere = ImageTk.PhotoImage(
+                    image_redimensionnee
+                )
 
                 tk.Label(
                     cadre,
@@ -145,6 +139,7 @@ class MenuPrincipal:
                 ).pack(fill="both", expand=True)
 
                 return cadre
+
             except Exception:
                 pass
 
@@ -232,7 +227,7 @@ class MenuPrincipal:
             bg="white"
         ).pack(pady=(5, 12))
 
-    def ouvrir_page(self, titre):
+    def ouvrir_page(self, titre, afficher_retour=True):
         self.root.withdraw()
 
         page = tk.Toplevel(self.root)
@@ -241,35 +236,35 @@ class MenuPrincipal:
         page.minsize(950, 700)
 
         centrer_fenetre(page)
-
         self.fenetre_active = page
 
-        barre = tk.Frame(
-            page,
-            bg="#eaf4fc",
-            height=52
-        )
-        barre.pack(fill="x")
-        barre.pack_propagate(False)
+        if afficher_retour:
+            barre = tk.Frame(
+                page,
+                bg="#eaf4fc",
+                height=52
+            )
+            barre.pack(fill="x")
+            barre.pack_propagate(False)
 
-        tk.Button(
-            barre,
-            text="↩  Retour au menu",
-            command=self.retour_menu,
-            font=("Segoe UI", 10, "bold"),
-            fg=BLEU_FONCE,
-            bg="white",
-            activebackground="#dceeff",
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            padx=14,
-            pady=7
-        ).pack(
-            side="left",
-            padx=12,
-            pady=7
-        )
+            tk.Button(
+                barre,
+                text="↩  Retour au menu",
+                command=self.retour_menu,
+                font=("Segoe UI", 10, "bold"),
+                fg=BLEU_FONCE,
+                bg="white",
+                activebackground="#dceeff",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                padx=14,
+                pady=7
+            ).pack(
+                side="left",
+                padx=12,
+                pady=7
+            )
 
         page.protocol(
             "WM_DELETE_WINDOW",
@@ -333,7 +328,12 @@ class MenuPrincipal:
         ).pack(pady=18)
 
     def ouvrir_laboratoire(self):
-        page = self.ouvrir_page("Laboratoire")
+        # Pas de barre de retour séparée :
+        # le bouton sera directement sur la bannière.
+        page = self.ouvrir_page(
+            "Laboratoire",
+            afficher_retour=False
+        )
 
         self.application_laboratoire = Application(
             page,
@@ -392,9 +392,7 @@ class Application:
         self.root.configure(bg="white")
         self.root.minsize(950, 700)
 
-        if afficher_barre_retour:
-            self.creer_barre_retour()
-
+        # Le bouton de retour est désormais intégré à la bannière.
         self.creer_interface()
         self.charger_dernier_fichier()
         centrer_fenetre(self.root)
@@ -402,34 +400,6 @@ class Application:
         self.root.after(
             500,
             self.precharger_graphiques
-        )
-
-    def creer_barre_retour(self):
-        barre = tk.Frame(
-            self.root,
-            bg="#eaf4fc",
-            height=48
-        )
-        barre.pack(fill="x")
-        barre.pack_propagate(False)
-
-        tk.Button(
-            barre,
-            text="↩  Retour au menu",
-            command=self.revenir_menu,
-            font=("Segoe UI", 10, "bold"),
-            fg=BLEU_FONCE,
-            bg="white",
-            activebackground="#dceeff",
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            padx=14,
-            pady=6
-        ).pack(
-            side="left",
-            padx=10,
-            pady=6
         )
 
     def revenir_menu(self):
@@ -456,19 +426,25 @@ class Application:
         ).start()
 
     # --------------------------------------------------------
-    # BANNIERE LABORATOIRE
+    # BANNIERE LABORATOIRE AVEC BOUTON DE RETOUR
     # --------------------------------------------------------
 
     def afficher_banniere(self):
+        hauteur_banniere = HAUTEUR_BANNIERE
+        padx_banniere = 22
+        largeur_banniere = LARGEUR - 2 * padx_banniere
+
         cadre = tk.Frame(
             self.root,
             bg="#eaf4fc",
-            height=110
+            height=hauteur_banniere,
+            highlightthickness=1,
+            highlightbackground="#d2e4f2"
         )
         cadre.pack(
             fill="x",
-            padx=10,
-            pady=(8, 3)
+            padx=padx_banniere,
+            pady=(22, 12)
         )
         cadre.pack_propagate(False)
 
@@ -488,7 +464,7 @@ class Application:
                 )
 
                 image_redimensionnee = image_originale.resize(
-                    (1080, 110),
+                    (largeur_banniere, hauteur_banniere),
                     resample
                 )
 
@@ -507,18 +483,44 @@ class Application:
                     expand=True
                 )
 
-                return
-
             except Exception:
-                pass
+                tk.Label(
+                    cadre,
+                    text="LABORATOIRE",
+                    font=("Segoe UI", 21, "bold"),
+                    fg=BLEU,
+                    bg="#eaf4fc"
+                ).pack(expand=True)
 
-        tk.Label(
+        else:
+            tk.Label(
+                cadre,
+                text="LABORATOIRE",
+                font=("Segoe UI", 21, "bold"),
+                fg=BLEU,
+                bg="#eaf4fc"
+            ).pack(expand=True)
+
+        # Bouton placé PAR-DESSUS l'image, en haut à gauche.
+        bouton_retour = tk.Button(
             cadre,
-            text="LABORATOIRE",
-            font=("Segoe UI", 21, "bold"),
-            fg=BLEU,
-            bg="#eaf4fc"
-        ).pack(expand=True)
+            text="↩  Retour au menu",
+            command=self.revenir_menu,
+            font=("Segoe UI", 10, "bold"),
+            fg=BLEU_FONCE,
+            bg="white",
+            activebackground="#dceeff",
+            activeforeground=BLEU_FONCE,
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            padx=14,
+            pady=7
+        )
+        bouton_retour.place(
+            x=12,
+            y=12
+        )
 
     # --------------------------------------------------------
     # ICONES
