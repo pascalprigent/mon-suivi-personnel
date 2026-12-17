@@ -30,7 +30,7 @@ jobs:
 
       - name: Compiler le programme
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --collect-all matplotlib --add-data "banniere_laboratoire.png;." application.py
+          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --collect-all matplotlib --add-data "banniere_laboratoire.png;." --add-data "Bannière menu.png;." application.py
 
       - name: Publier le dossier du programme
         uses: actions/upload-artifact@v4
