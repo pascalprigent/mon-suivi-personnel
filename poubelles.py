@@ -64,21 +64,21 @@ class PoubellesPage:
         self.creer_interface()
         self.actualiser_totaux()
 
-     --------------------------------------------------------
-     CELLULES DES TABLEAUX
-     --------------------------------------------------------
+    # --------------------------------------------------------
+    # CELLULES DES TABLEAUX
+    # --------------------------------------------------------
 
     def creer_cellule(
         self,
         parent,
         texte="",
         fond="white",
-        couleur="333333",
+        couleur="#333333",
         gras=False
     ):
         cadre = tk.Frame(
             parent,
-            bg="c9c9c9",
+            bg="#c9c9c9",
             bd=0
         )
 
@@ -103,9 +103,9 @@ class PoubellesPage:
 
         return cadre, etiquette
 
-     --------------------------------------------------------
-     BANNIERE
-     --------------------------------------------------------
+    # --------------------------------------------------------
+    # BANNIERE
+    # --------------------------------------------------------
 
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
@@ -122,16 +122,16 @@ class PoubellesPage:
             pady=(0, 3)
         )
 
-         Bouton de retour directement sur la bannière.
+        # Bouton de retour directement sur la bannière.
         if self.retour_menu is not None:
             self.bouton_retour = tk.Button(
                 self.label_banniere,
                 text="↶",
                 command=self.retour_menu,
                 font=("Segoe UI", 17, "bold"),
-                fg="794126",
+                fg="#794126",
                 bg="white",
-                activebackground="f0e5dc",
+                activebackground="#f0e5dc",
                 relief="flat",
                 bd=0,
                 cursor="hand2",
@@ -187,9 +187,9 @@ class PoubellesPage:
             image=self.image_banniere
         )
 
-     --------------------------------------------------------
-     INTERFACE
-     --------------------------------------------------------
+    # --------------------------------------------------------
+    # INTERFACE
+    # --------------------------------------------------------
 
     def creer_interface(self):
         principal = tk.Frame(
