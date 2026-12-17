@@ -76,7 +76,6 @@ class PoubellesPage:
         couleur="#333333",
         gras=False
     ):
-        # Bordure fine et discrète gris clair.
         cadre = tk.Frame(
             parent,
             bg="#c9c9c9",
@@ -111,8 +110,6 @@ class PoubellesPage:
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
 
-        # Aucun bouton ici : le bouton de retour reste
-        # dans la barre bleue générale de application.py.
         self.label_banniere = tk.Label(
             parent,
             bg="white",
@@ -120,11 +117,28 @@ class PoubellesPage:
             highlightthickness=0
         )
 
-        # Bannière immédiatement sous la barre de retour.
         self.label_banniere.pack(
             fill="x",
             pady=(0, 3)
         )
+
+        # Bouton de retour directement sur la bannière.
+        if self.retour_menu is not None:
+            self.bouton_retour = tk.Button(
+                self.label_banniere,
+                text="↩ Retour au menu",
+                command=self.retour_menu,
+                font=("Segoe UI", 10, "bold"),
+                fg="#794126",
+                bg="white",
+                activebackground="#f0e5dc",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                padx=12,
+                pady=6
+            )
+            self.bouton_retour.place(x=12, y=12)
 
         if os.path.isfile(chemin):
             try:
@@ -190,7 +204,6 @@ class PoubellesPage:
             pady=(0, 5)
         )
 
-        # Bannière sur toute la largeur, sans second bouton.
         self.afficher_banniere(principal)
 
         tk.Label(
@@ -201,7 +214,6 @@ class PoubellesPage:
             bg="white"
         ).pack(pady=(1, 4))
 
-        # Premier tableau.
         self.grille = tk.Frame(
             principal,
             bg="white"
@@ -280,7 +292,6 @@ class PoubellesPage:
                     self.commencer_edition(m, col, "collecte")
                 )
 
-        # Titre du récapitulatif plus petit.
         tk.Label(
             principal,
             text="RÉCAPITULATIF",
@@ -292,7 +303,6 @@ class PoubellesPage:
             pady=(3, 1)
         )
 
-        # Deuxième tableau.
         self.grille_recap = tk.Frame(
             principal,
             bg="white"
