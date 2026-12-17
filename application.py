@@ -325,8 +325,6 @@ class MenuPrincipal:
         PoubellesPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_laboratoire(self):
-        # Pas de barre de retour séparée :
-        # le bouton sera directement sur la bannière.
         page = self.ouvrir_page(
             "Laboratoire",
             afficher_retour=False
@@ -390,8 +388,8 @@ class Application:
         self.root.configure(bg="white")
         self.root.minsize(950, 700)
 
-        # Le bouton de retour est désormais intégré à la bannière.
         self.creer_interface()
+        self.bloquer_croix_fenetre()
         self.charger_dernier_fichier()
         centrer_fenetre(self.root)
 
@@ -399,6 +397,13 @@ class Application:
             500,
             self.precharger_graphiques
         )
+
+    def bloquer_croix_fenetre(self):
+        try:
+            fenetre = self.root.winfo_toplevel()
+            fenetre.protocol("WM_DELETE_WINDOW", lambda: None)
+        except Exception:
+            pass
 
     def revenir_menu(self):
         if self.retour_menu:
@@ -424,7 +429,7 @@ class Application:
         ).start()
 
     # --------------------------------------------------------
-    # BANNIERE LABORATOIRE AVEC BOUTON DE RETOUR
+    # BANNIERE LABORATOIRE
     # --------------------------------------------------------
 
     def afficher_banniere(self):
@@ -437,7 +442,8 @@ class Application:
             bg="#eaf4fc",
             height=hauteur_banniere,
             highlightthickness=1,
-            highlightbackground="#d2e4f2"
+            highlightbackground="#d2e4f2",
+            cursor="hand2"
         )
         cadre.pack(
             fill="x",
@@ -445,6 +451,7 @@ class Application:
             pady=(22, 12)
         )
         cadre.pack_propagate(False)
+        cadre.bind("<Button-1>", lambda e: self.revenir_menu())
 
         chemin_image = chemin_ressource(
             FICHIER_BANNIERE_LABORATOIRE
@@ -470,55 +477,34 @@ class Application:
                     ImageTk.PhotoImage(image_redimensionnee)
                 )
 
-                tk.Label(
+                label_banniere = tk.Label(
                     cadre,
                     image=self.image_banniere_laboratoire,
                     bg="#eaf4fc",
                     bd=0,
-                    highlightthickness=0
-                ).pack(
+                    highlightthickness=0,
+                    cursor="hand2"
+                )
+                label_banniere.pack(
                     fill="both",
                     expand=True
                 )
+                label_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
+                return
 
             except Exception:
-                tk.Label(
-                    cadre,
-                    text="LABORATOIRE",
-                    font=("Segoe UI", 21, "bold"),
-                    fg=BLEU,
-                    bg="#eaf4fc"
-                ).pack(expand=True)
+                pass
 
-        else:
-            tk.Label(
-                cadre,
-                text="LABORATOIRE",
-                font=("Segoe UI", 21, "bold"),
-                fg=BLEU,
-                bg="#eaf4fc"
-            ).pack(expand=True)
-
-        # Bouton placé PAR-DESSUS l'image, en haut à gauche.
-        bouton_retour = tk.Button(
+        label_secours = tk.Label(
             cadre,
-            text="↩  Retour au menu",
-            command=self.revenir_menu,
-            font=("Segoe UI", 10, "bold"),
-            fg=BLEU_FONCE,
-            bg="white",
-            activebackground="#dceeff",
-            activeforeground=BLEU_FONCE,
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            padx=14,
-            pady=7
+            text="LABORATOIRE",
+            font=("Segoe UI", 21, "bold"),
+            fg=BLEU,
+            bg="#eaf4fc",
+            cursor="hand2"
         )
-        bouton_retour.place(
-            x=12,
-            y=12
-        )
+        label_secours.pack(expand=True)
+        label_secours.bind("<Button-1>", lambda e: self.revenir_menu())
 
     # --------------------------------------------------------
     # ICONES
