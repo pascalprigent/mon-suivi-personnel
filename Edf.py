@@ -88,15 +88,16 @@ class EdfPage:
                 pass
 
     def afficher_banniere(self, parent):
+        peut_retourner = callable(self.retour_menu)
         cadre = tk.Frame(
             parent,
             bg=BLEU_CLAIR,
             bd=0,
             highlightthickness=0,
-            cursor="hand2" if callable(self.retour_menu) else ""
+            cursor="hand2" if peut_retourner else ""
         )
         cadre.pack(fill="x", padx=0, pady=(0, 12))
-        if callable(self.retour_menu):
+        if peut_retourner:
             cadre.bind("<Button-1>", lambda e: self.revenir_menu())
 
         chemin = chemin_ressource(FICHIER_BANNIERE_EDF)
@@ -110,10 +111,10 @@ class EdfPage:
                     bg=BLEU_CLAIR,
                     bd=0,
                     highlightthickness=0,
-                    cursor="hand2" if callable(self.retour_menu) else ""
+                    cursor="hand2" if peut_retourner else ""
                 )
                 self.label_banniere.pack(fill="both", expand=True)
-                if callable(self.retour_menu):
+                if peut_retourner:
                     self.label_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
                 self.label_banniere.bind("<Configure>", self._planifier_redimension)
                 self._appliquer_redimension(
@@ -129,10 +130,10 @@ class EdfPage:
             font=("Segoe UI", 21, "bold"),
             fg=BLEU,
             bg=BLEU_CLAIR,
-            cursor="hand2" if callable(self.retour_menu) else ""
+            cursor="hand2" if peut_retourner else ""
         )
-        secours.pack(expand=True, pady=24)
-        if callable(self.retour_menu):
+        secours.pack(expand=True, pady=39)
+        if peut_retourner:
             secours.bind("<Button-1>", lambda e: self.revenir_menu())
 
     def _planifier_redimension(self, event):
@@ -153,7 +154,7 @@ class EdfPage:
             return
         self.largeur_banniere = largeur
         img = self.image_banniere_originale
-        hauteur = max(80, min(260, int(img.height * largeur / img.width)))
+        hauteur = max(110, min(290, int(img.height * largeur / img.width) + 30))
         resample = getattr(
             getattr(Image, "Resampling", Image),
             "LANCZOS",
@@ -166,7 +167,7 @@ class EdfPage:
 
     def creer_interface(self):
         principal = tk.Frame(self.parent, bg="white")
-        principal.pack(fill="both", expand=True, padx=0, pady=(0, 8))
+        principal.pack(fill="both", expand=True, padx=0, pady=0)
 
         self.afficher_banniere(principal)
 
