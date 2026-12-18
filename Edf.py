@@ -296,7 +296,7 @@ class EdfPage:
         img = self.image_banniere_originale
 
         hauteur_cible = HAUTEUR_BANNIERE_EDF
-        ratio = min(largeur / img.width, hauteur_cible / img.height)
+        ratio = max(largeur / img.width, hauteur_cible / img.height)
         nouvelle_largeur = max(1, int(img.width * ratio))
         nouvelle_hauteur = max(1, int(img.height * ratio))
 
@@ -307,10 +307,11 @@ class EdfPage:
         )
         redimensionnee = img.resize((nouvelle_largeur, nouvelle_hauteur), resample)
 
-        toile = Image.new("RGB", (largeur, hauteur_cible), BLEU_CLAIR)
-        offset_x = (largeur - nouvelle_largeur) // 2
-        offset_y = (hauteur_cible - nouvelle_hauteur) // 2
-        toile.paste(redimensionnee, (offset_x, offset_y))
+        gauche = max(0, (nouvelle_largeur - largeur) // 2)
+        haut = max(0, (nouvelle_hauteur - hauteur_cible) // 2)
+        toile = redimensionnee.crop(
+            (gauche, haut, gauche + largeur, haut + hauteur_cible)
+        )
 
         photo = ImageTk.PhotoImage(toile)
         self.image_banniere = photo
