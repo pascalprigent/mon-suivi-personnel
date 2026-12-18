@@ -227,7 +227,7 @@ class MenuPrincipal:
             bg="white"
         ).pack(pady=(5, 12))
 
-    def ouvrir_page(self, titre, afficher_retour=True):
+    def ouvrir_page(self, titre):
         self.root.withdraw()
 
         page = tk.Toplevel(self.root)
@@ -237,34 +237,6 @@ class MenuPrincipal:
 
         centrer_fenetre(page)
         self.fenetre_active = page
-
-        if afficher_retour:
-            barre = tk.Frame(
-                page,
-                bg="#eaf4fc",
-                height=52
-            )
-            barre.pack(fill="x")
-            barre.pack_propagate(False)
-
-            tk.Button(
-                barre,
-                text="↩  Retour au menu",
-                command=self.retour_menu,
-                font=("Segoe UI", 10, "bold"),
-                fg=BLEU_FONCE,
-                bg="white",
-                activebackground="#dceeff",
-                relief="flat",
-                bd=0,
-                cursor="hand2",
-                padx=14,
-                pady=7
-            ).pack(
-                side="left",
-                padx=12,
-                pady=7
-            )
 
         page.protocol(
             "WM_DELETE_WINDOW",
@@ -278,14 +250,11 @@ class MenuPrincipal:
         EdfPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_poubelles(self):
-        page = self.ouvrir_page("Poubelles", afficher_retour=False)
+        page = self.ouvrir_page("Poubelles")
         PoubellesPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_laboratoire(self):
-        page = self.ouvrir_page(
-            "Laboratoire",
-            afficher_retour=False
-        )
+        page = self.ouvrir_page("Laboratoire")
 
         self.application_laboratoire = Application(
             page,
