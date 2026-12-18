@@ -36,6 +36,7 @@ BLEU_FONCE = "#145a8d"
 BLEU_CLAIR = "#eaf4fc"
 
 FICHIER_BANNIERE_EDF = "Bannière_Edf.png"
+HAUTEUR_BANNIERE_EDF = 230
 
 
 def dossier_application():
@@ -214,11 +215,13 @@ class EdfPage:
         cadre = tk.Frame(
             parent,
             bg=BLEU_CLAIR,
+            height=HAUTEUR_BANNIERE_EDF,
             bd=0,
             highlightthickness=0,
             cursor="hand2" if peut_retourner else "",
         )
         cadre.pack(fill="x", padx=0, pady=0)
+        cadre.pack_propagate(False)
         if peut_retourner:
             cadre.bind("<Button-1>", lambda e: self.revenir_menu())
 
@@ -291,16 +294,28 @@ class EdfPage:
             return
         self.largeur_banniere = largeur
         img = self.image_banniere_originale
-        hauteur = max(110, min(290, int(img.height * largeur / img.width) + 30))
+
+        hauteur_cible = HAUTEUR_BANNIERE_EDF
+        ratio = min(largeur / img.width, hauteur_cible / img.height)
+        nouvelle_largeur = max(1, int(img.width * ratio))
+        nouvelle_hauteur = max(1, int(img.height * ratio))
+
         resample = getattr(
             getattr(Image, "Resampling", Image),
             "LANCZOS",
             Image.BICUBIC,
         )
-        photo = ImageTk.PhotoImage(img.resize((largeur, hauteur), resample))
+        redimensionnee = img.resize((nouvelle_largeur, nouvelle_hauteur), resample)
+
+        toile = Image.new("RGB", (largeur, hauteur_cible), BLEU_CLAIR)
+        offset_x = (largeur - nouvelle_largeur) // 2
+        offset_y = (hauteur_cible - nouvelle_hauteur) // 2
+        toile.paste(redimensionnee, (offset_x, offset_y))
+
+        photo = ImageTk.PhotoImage(toile)
         self.image_banniere = photo
         self.label_banniere.image = photo
-        self.label_banniere.config(image=photo, height=hauteur)
+        self.label_banniere.config(image=photo, height=hauteur_cible)
 
     # --------------------------------------------------------
     # ICONES
