@@ -75,6 +75,24 @@ def chemin_ressource(nom_fichier):
     return candidats[0]
 
 
+def maximiser_fenetre(fenetre):
+    toplevel = fenetre.winfo_toplevel()
+    try:
+        toplevel.state("zoomed")
+        return
+    except Exception:
+        pass
+    try:
+        toplevel.attributes("-zoomed", True)
+        return
+    except Exception:
+        pass
+    toplevel.update_idletasks()
+    largeur = toplevel.winfo_screenwidth()
+    hauteur = toplevel.winfo_screenheight()
+    toplevel.geometry(f"{largeur}x{hauteur}+0+0")
+
+
 FICHIER_PARAMETRES_EDF = os.path.join(
     dossier_application(), "parametres_edf.json"
 )
@@ -145,6 +163,8 @@ class EdfPage:
         self.configurer_fermeture_fenetre()
         self.charger_dernier_fichier()
 
+        maximiser_fenetre(self.toplevel)
+        self.toplevel.after_idle(lambda: maximiser_fenetre(self.toplevel))
         self.parent.after(500, self.precharger_graphiques)
 
     def configurer_fermeture_fenetre(self):
@@ -212,9 +232,14 @@ class EdfPage:
                 if peut_retourner:
                     self.label_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
                 self.label_banniere.bind("<Configure>", self._planifier_redimension)
-                self._appliquer_redimension(
-                    max(400, self.toplevel.winfo_screenwidth())
+
+                self.toplevel.update_idletasks()
+                largeur_init = (
+                    self.toplevel.winfo_width()
+                    if self.toplevel.winfo_width() > 50
+                    else max(400, self.toplevel.winfo_screenwidth())
                 )
+                self._appliquer_redimension(largeur_init)
                 return
             except Exception:
                 self.image_banniere_originale = None
@@ -900,3 +925,8 @@ class EdfPage:
         canvas = FigureCanvasTkAgg(figure, master=fenetre)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=10, pady=10)
+
+<ElicitationsGroup message="Pour aller plus loin sur Edf.py :">
+  <Elicitation label="Ajouter l'édition directe d'une cellule au double-clic" query="Ajoute l'édition directe d'une cellule au double-clic dans le tableau de Edf.py." />
+  <Elicitation label="Afficher le signe + sur les évolutions positives" query="Affiche un signe + devant les valeurs positives de % AB, % HC et % HP dans Edf.py." />
+</ElicitationsGroup>
