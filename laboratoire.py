@@ -102,7 +102,7 @@ class Application:
         self.root.minsize(950, 700)
 
         self.creer_interface()
-        self.bloquer_croix_fenetre()
+        self.configurer_fermeture_fenetre()
         self.charger_dernier_fichier()
         centrer_fenetre(self.root)
 
@@ -111,16 +111,21 @@ class Application:
             self.precharger_graphiques
         )
 
-    def bloquer_croix_fenetre(self):
+    def configurer_fermeture_fenetre(self):
         try:
             fenetre = self.root.winfo_toplevel()
-            fenetre.protocol("WM_DELETE_WINDOW", lambda: None)
+            fenetre.protocol("WM_DELETE_WINDOW", self.revenir_menu)
         except Exception:
             pass
 
     def revenir_menu(self):
-        if self.retour_menu:
+        if callable(self.retour_menu):
             self.retour_menu()
+        else:
+            try:
+                self.root.winfo_toplevel().destroy()
+            except Exception:
+                pass
 
     def precharger_graphiques(self):
         def charger_modules():
