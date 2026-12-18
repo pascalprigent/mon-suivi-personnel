@@ -279,9 +279,9 @@ class PoubellesPage:
             bg="white",
             activebackground="#f1f8f2",
             activeforeground=VERT_FONCE,
-            relief="solid",
-            bd=1,
-            highlightbackground="#dcdcdc",
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
             cursor="hand2",
             padx=10,
             pady=4
