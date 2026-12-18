@@ -5,6 +5,7 @@ import sys
 from PIL import Image, ImageTk
 from poubelles import PoubellesPage
 from laboratoire import Application
+from Edf import EdfPage
 
 
 # ============================================================
@@ -274,30 +275,7 @@ class MenuPrincipal:
 
     def ouvrir_edf(self):
         page = self.ouvrir_page("Conso EDF")
-
-        tk.Label(
-            page,
-            text="CONSO EDF",
-            font=("Segoe UI", 24, "bold"),
-            fg=BLEU_FONCE,
-            bg="white"
-        ).pack(pady=70)
-
-        tk.Label(
-            page,
-            text="Espace de suivi de la consommation électrique",
-            font=("Segoe UI", 13),
-            fg="#777777",
-            bg="white"
-        ).pack()
-
-        tk.Label(
-            page,
-            text="Cette page sera aménagée prochainement.",
-            font=("Segoe UI", 11),
-            fg="#999999",
-            bg="white"
-        ).pack(pady=18)
+        EdfPage(page, retour_menu=self.retour_menu)
 
     def ouvrir_poubelles(self):
         page = self.ouvrir_page("Poubelles", afficher_retour=False)
