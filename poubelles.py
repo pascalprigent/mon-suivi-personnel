@@ -2,8 +2,9 @@ import json
 import os
 import sys
 import tkinter as tk
+from datetime import datetime
 from tkinter import messagebox
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 
 
 MOIS = [
@@ -16,6 +17,10 @@ COLONNES = ("Vert", "Jaune", "DPT")
 INDICATEURS = ("Max", "Total", "Solde")
 FICHIER_BANNIERE = "Bannière_Poubelles.png"
 
+VERT_FONCE = "#1b5e20"
+VERT_FONCE_ACTIF = "#144818"
+VERT_CLAIR_ICONE = "#d8f3dc"
+
 
 def chemin_donnees():
     dossier = os.getenv("APPDATA") or os.path.expanduser("~")
@@ -26,11 +31,19 @@ def chemin_donnees():
 
 def chemin_ressource(nom):
     dossier_script = os.path.dirname(os.path.abspath(__file__))
-    candidats = [
-        os.path.join(dossier_script, nom),
-        os.path.join(getattr(sys, "_MEIPASS", dossier_script), nom),
-        os.path.join(os.getcwd(), nom),
+    variantes = [
+        nom,
+        nom.replace("è", "e"),
+        nom.replace("e", "è"),
+        nom.lower(),
     ]
+    candidats = []
+    for variante in variantes:
+        candidats.extend([
+            os.path.join(dossier_script, variante),
+            os.path.join(getattr(sys, "_MEIPASS", dossier_script), variante),
+            os.path.join(os.getcwd(), variante),
+        ])
 
     for chemin in candidats:
         if os.path.isfile(chemin):
@@ -68,6 +81,7 @@ class PoubellesPage:
         self.image_banniere_originale = None
         self.largeur_banniere = 0
         self.redimensionnement_en_attente = None
+        self.icone_enregistrer = None
 
         self.donnees = {
             mois: {col: "" for col in COLONNES}
@@ -102,7 +116,7 @@ class PoubellesPage:
             pass
 
     # --------------------------------------------------------
-    # BANNIERE
+    # BANNIERE & ICONE
     # --------------------------------------------------------
 
     def sur_clic_banniere(self, evenement=None):
@@ -155,6 +169,17 @@ class PoubellesPage:
                     + str(erreur),
                     parent=self.root
                 )
+
+    def creer_icone_enregistrer(self):
+        image = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+        dessin = ImageDraw.Draw(image)
+        blanc = "#ffffff"
+        clair = VERT_CLAIR_ICONE
+
+        dessin.rounded_rectangle((2, 2, 22, 22), radius=3, fill=clair, outline=blanc, width=2)
+        dessin.rectangle((6, 3, 18, 10), fill=VERT_FONCE, outline=blanc)
+        dessin.rectangle((6, 14, 18, 20), fill=blanc, outline=VERT_FONCE, width=1)
+        return ImageTk.PhotoImage(image)
 
     def redimensionner_banniere(self, evenement):
         if self.image_banniere_originale is None:
@@ -222,13 +247,38 @@ class PoubellesPage:
 
         self.afficher_banniere(principal)
 
+        ligne_titre = tk.Frame(principal, bg="white")
+        ligne_titre.pack(fill="x", padx=16, pady=(2, 4))
+        ligne_titre.grid_columnconfigure(0, weight=1)
+        ligne_titre.grid_columnconfigure(1, weight=0)
+        ligne_titre.grid_columnconfigure(2, weight=1)
+
         tk.Label(
-            principal,
+            ligne_titre,
             text="SUIVI DES COLLECTES",
             font=("Segoe UI", 18, "bold"),
             fg="#794126",
             bg="white"
-        ).pack(pady=(1, 4))
+        ).grid(row=0, column=1)
+
+        self.icone_enregistrer = self.creer_icone_enregistrer()
+        tk.Button(
+            ligne_titre,
+            text="Enregistrer",
+            image=self.icone_enregistrer,
+            compound="left",
+            command=lambda: self.enregistrer_donnees(afficher_confirmation=True),
+            font=("Segoe UI", 9, "bold"),
+            fg="white",
+            bg=VERT_FONCE,
+            activebackground=VERT_FONCE_ACTIF,
+            activeforeground="white",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            padx=12,
+            pady=5
+        ).grid(row=0, column=2, sticky="e")
 
         self.canvas = tk.Canvas(
             principal,
@@ -243,7 +293,7 @@ class PoubellesPage:
 
         self.statut = tk.Label(
             principal,
-            text="Les modifications sont enregistrées automatiquement.",
+            text=f"Enregistrement manuel · Fichier : {self.fichier}",
             font=("Segoe UI", 8),
             fg="#777777",
             bg="white"
@@ -302,7 +352,7 @@ class PoubellesPage:
                 width=1
             )
 
-            police = ("Segoe UI", 11, "bold" if gras else "normal")
+            police = ("Segoe UI", 9, "bold" if gras else "normal")
             self.canvas.create_text(
                 (cx0 + cx1) / 2,
                 (y0 + y1) / 2,
@@ -334,7 +384,7 @@ class PoubellesPage:
         largeur_tableau = max(220, largeur * 0.5)
         x0 = (largeur - largeur_tableau) / 2
 
-        hauteur_ligne = 32
+        hauteur_ligne = 24
         y = 2
 
         # En-tête collectes
@@ -370,7 +420,7 @@ class PoubellesPage:
             )
 
         # Espace réduit entre les deux tableaux
-        y += 6
+        y += 4
 
         # En-tête récapitulatif (colonnes 2, 3 et 4 en gras)
         entetes_recap = ("RECAPITULATIF",) + COLONNES
@@ -451,14 +501,14 @@ class PoubellesPage:
         entree = tk.Entry(
             self.canvas,
             justify="center",
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 9)
         )
         entree.insert(0, valeur)
         entree.place(
             x=x0 + 1,
             y=y0 + 1,
             width=max(20, (x1 - x0) - 2),
-            height=max(24, (y1 - y0) - 2)
+            height=max(16, (y1 - y0) - 2)
         )
 
         self.edition = (entree, type_edition, ligne, colonne)
@@ -497,7 +547,9 @@ class PoubellesPage:
             self.maximums[colonne] = valeur
 
         self.redessiner_tout()
-        self.enregistrer_donnees()
+        self.statut.config(
+            text=f"Modification prise en compte. Cliquez sur Enregistrer pour sauvegarder ({self.fichier})."
+        )
 
     def annuler_edition(self):
         if self.edition is not None:
@@ -572,7 +624,8 @@ class PoubellesPage:
                 parent=self.root
             )
 
-    def enregistrer_donnees(self):
+    def enregistrer_donnees(self, afficher_confirmation=False):
+        self.valider_edition()
         contenu = {
             "mois": self.donnees,
             "max": self.maximums
@@ -591,9 +644,17 @@ class PoubellesPage:
                     indent=2
                 )
 
+            horodatage = datetime.now().strftime("%H:%M:%S")
             self.statut.config(
-                text="Collectes enregistrées automatiquement sur votre PC."
+                text=f"Collectes enregistrées à {horodatage} ({self.fichier})."
             )
+
+            if afficher_confirmation:
+                messagebox.showinfo(
+                    "Enregistrement",
+                    f"Les collectes ont bien été enregistrées.\n\n{self.fichier}",
+                    parent=self.root
+                )
 
         except Exception as erreur:
             messagebox.showerror(
