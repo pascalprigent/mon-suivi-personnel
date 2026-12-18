@@ -1,16 +1,22 @@
+import csv
 import json
 import os
 import sys
+import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
-from PIL import Image, ImageTk
+from datetime import datetime
+from tkinter import filedialog, messagebox, ttk
 
-BLEU = "#1769aa"
-BLEU_FONCE = "#145a8d"
-BLEU_CLAIR = "#eaf4fc"
-FICHIER_BANNIERE_EDF = "Banniere_Edf.png"
+from PIL import Image, ImageDraw, ImageTk
 
-COLONNES = (
+
+# ============================================================
+# CONFIGURATION EDF
+# ============================================================
+
+HAUTEUR_BANNIERE = 230
+
+CHAMPS = [
     "Date",
     "AB",
     "% AB",
@@ -22,10 +28,16 @@ COLONNES = (
     "TOTAL HC",
     "TOTAL HP",
     "TOTAL H",
-)
+]
 
-# Colonnes d'index 1 à 6 (2e à 7e colonne : AB, % AB, HC, % HC, HP, % HP)
+CHAMPS_SAISIE = ["Date", "AB", "HC", "HP", "TOTAL HC", "TOTAL HP"]
 COLONNES_2_A_7 = ("AB", "% AB", "HC", "% HC", "HP", "% HP")
+
+BLEU = "#1769aa"
+BLEU_FONCE = "#145a8d"
+BLEU_CLAIR = "#eaf4fc"
+
+FICHIER_BANNIERE_EDF = "Banniere_Edf.png"
 
 
 def dossier_application():
@@ -33,10 +45,6 @@ def dossier_application():
     dossier = os.path.join(dossier, "MonSuiviPersonnel")
     os.makedirs(dossier, exist_ok=True)
     return dossier
-
-
-def chemin_donnees_edf():
-    return os.path.join(dossier_application(), "edf.json")
 
 
 def chemin_ressource(nom_fichier):
@@ -67,22 +75,9 @@ def chemin_ressource(nom_fichier):
     return candidats[0]
 
 
-def maximiser_fenetre(fenetre):
-    toplevel = fenetre.winfo_toplevel()
-    try:
-        toplevel.state("zoomed")
-        return
-    except Exception:
-        pass
-    try:
-        toplevel.attributes("-zoomed", True)
-        return
-    except Exception:
-        pass
-    toplevel.update_idletasks()
-    largeur = toplevel.winfo_screenwidth()
-    hauteur = toplevel.winfo_screenheight()
-    toplevel.geometry(f"{largeur}x{hauteur}+0+0")
+FICHIER_PARAMETRES_EDF = os.path.join(
+    dossier_application(), "parametres_edf.json"
+)
 
 
 def parse_nombre(valeur):
@@ -104,30 +99,53 @@ def formater_2_dec(valeur):
     return f"{nombre:.2f}".replace(".", ",")
 
 
+def extraire_annee(date_texte):
+    texte = str(date_texte or "").strip()
+    if not texte:
+        return ""
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
+        try:
+            return str(datetime.strptime(texte, fmt).year)
+        except ValueError:
+            pass
+    for morceau in texte.replace("/", "-").replace(".", "-").split("-"):
+        if len(morceau) == 4 and morceau.isdigit():
+            return morceau
+    return ""
+
+
+# ============================================================
+# PAGE EDF
+# ============================================================
+
 class EdfPage:
     """Page de suivi de la consommation électrique (EDF)."""
 
     def __init__(self, parent, retour_menu=None):
         self.parent = parent
         self.retour_menu = retour_menu
-        self.fichier_donnees = chemin_donnees_edf()
+        self.releves = []
+        self.fichier = None
+        self.entrees = {}
+        self.index_modification = None
+        self.parametres = {}
+        self.icones_boutons = {}
 
         self.image_banniere_originale = None
         self.image_banniere = None
         self.largeur_banniere = 0
         self.redimensionnement_id = None
-
-        self.lignes = []
-        self.champs = {}
+        self.label_banniere = None
 
         self.toplevel = self.parent.winfo_toplevel()
         self.toplevel.configure(bg="white")
 
-        self.charger_donnees()
+        self.charger_parametres()
         self.creer_interface()
-        self.rafraichir_tableau()
         self.configurer_fermeture_fenetre()
-        maximiser_fenetre(self.parent)
+        self.charger_dernier_fichier()
+
+        self.parent.after(500, self.precharger_graphiques)
 
     def configurer_fermeture_fenetre(self):
         try:
@@ -143,6 +161,26 @@ class EdfPage:
                 self.toplevel.destroy()
             except Exception:
                 pass
+
+    def precharger_graphiques(self):
+        def charger_modules():
+            try:
+                from matplotlib.figure import Figure
+                from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+                figure = Figure(figsize=(2, 2), dpi=80)
+                canvas = FigureCanvasAgg(figure)
+                axe = figure.add_subplot(111)
+                axe.plot([0, 1], [0, 1])
+                canvas.draw()
+            except Exception:
+                pass
+
+        threading.Thread(target=charger_modules, daemon=True).start()
+
+    # --------------------------------------------------------
+    # BANNIERE EDF
+    # --------------------------------------------------------
 
     def afficher_banniere(self, parent):
         peut_retourner = callable(self.retour_menu)
@@ -207,7 +245,7 @@ class EdfPage:
 
     def _appliquer_redimension(self, largeur):
         self.redimensionnement_id = None
-        if self.image_banniere_originale is None or largeur <= 1:
+        if self.image_banniere_originale is None or self.label_banniere is None or largeur <= 1:
             return
         self.largeur_banniere = largeur
         img = self.image_banniere_originale
@@ -222,189 +260,321 @@ class EdfPage:
         )
         self.label_banniere.config(image=self.image_banniere, height=hauteur)
 
+    # --------------------------------------------------------
+    # ICONES
+    # --------------------------------------------------------
+
+    def creer_icone(self, type_icone):
+        image = Image.new("RGBA", (36, 36), (255, 255, 255, 0))
+        dessin = ImageDraw.Draw(image)
+        bleu, clair = "#1674bd", "#dceeff"
+
+        if type_icone == "importer":
+            dessin.rounded_rectangle((11, 3, 25, 22), radius=3, outline=bleu, width=3)
+            dessin.line((18, 12, 18, 29), fill=bleu, width=4)
+            dessin.polygon([(9, 22), (18, 32), (27, 22)], fill=bleu)
+            dessin.line((7, 34, 29, 34), fill=bleu, width=3)
+        elif type_icone == "ouvrir":
+            dessin.polygon(
+                [(3, 10), (15, 10), (19, 14), (33, 14), (31, 31), (4, 31)],
+                fill=clair,
+                outline=bleu
+            )
+            dessin.line((3, 14, 33, 14), fill=bleu, width=3)
+        elif type_icone == "enregistrer":
+            dessin.rounded_rectangle((4, 4, 32, 32), radius=3, fill=clair, outline=bleu, width=3)
+            dessin.rectangle((10, 5, 26, 15), fill=bleu, outline=bleu)
+            dessin.rectangle((10, 21, 26, 30), fill="white", outline=bleu, width=2)
+        elif type_icone == "supprimer":
+            dessin.rectangle((10, 11, 27, 32), fill=clair, outline=bleu, width=2)
+            dessin.rectangle((7, 7, 30, 11), fill=bleu)
+            dessin.rectangle((13, 3, 24, 6), fill=bleu)
+            dessin.line((15, 15, 15, 28), fill=bleu, width=2)
+            dessin.line((22, 15, 22, 28), fill=bleu, width=2)
+        elif type_icone == "graphique":
+            dessin.rectangle((4, 22, 10, 32), fill=bleu)
+            dessin.rectangle((14, 14, 20, 32), fill=bleu)
+            dessin.rectangle((24, 5, 30, 32), fill=bleu)
+            dessin.line((3, 33, 33, 33), fill=bleu, width=2)
+
+        return ImageTk.PhotoImage(image)
+
+    # --------------------------------------------------------
+    # PARAMETRES
+    # --------------------------------------------------------
+
+    def charger_parametres(self):
+        try:
+            with open(FICHIER_PARAMETRES_EDF, "r", encoding="utf-8") as f:
+                self.parametres = json.load(f)
+        except Exception:
+            self.parametres = {}
+
+    def enregistrer_parametres(self):
+        try:
+            with open(FICHIER_PARAMETRES_EDF, "w", encoding="utf-8") as f:
+                json.dump(self.parametres, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def memoriser_fichier(self):
+        self.parametres["dernier_fichier"] = self.fichier
+        self.enregistrer_parametres()
+
+    # --------------------------------------------------------
+    # INTERFACE
+    # --------------------------------------------------------
+
     def creer_interface(self):
-        principal = tk.Frame(self.parent, bg="white")
+        style = ttk.Style()
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        style.configure("Blanc.TFrame", background="white")
+        style.configure("Blanc.TLabelframe", background="white")
+        style.configure(
+            "Blanc.TLabelframe.Label",
+            background="white",
+            foreground="#202020",
+            font=("Segoe UI", 10, "bold")
+        )
+        style.configure("Blanc.TLabel", background="white", foreground="#202020")
+        style.configure("Blanc.TEntry", fieldbackground="white", foreground="#202020")
+        style.configure(
+            "Bleu.TButton",
+            background="#dceeff",
+            foreground=BLEU_FONCE,
+            padding=(12, 7),
+            font=("Segoe UI", 10, "bold")
+        )
+        style.map(
+            "Bleu.TButton",
+            background=[("active", "#c5e3fb"), ("pressed", "#afd7f5")],
+            foreground=[("disabled", "#8a9aa8")]
+        )
+        style.configure(
+            "ActionBlanche.TButton",
+            background="white",
+            foreground=BLEU_FONCE,
+            padding=(8, 7),
+            font=("Segoe UI", 9, "bold"),
+            bordercolor="#e8e8e8",
+            lightcolor="white",
+            darkcolor="white",
+            relief="flat"
+        )
+        style.map(
+            "ActionBlanche.TButton",
+            background=[("active", "#f3f8fc"), ("pressed", "#eaf4fc")],
+            foreground=[("active", BLEU_FONCE), ("pressed", BLEU_FONCE)]
+        )
+        style.configure(
+            "Clair.Vertical.TScrollbar",
+            background="#f5f5f5",
+            troughcolor="#fcfcfc",
+            bordercolor="#fcfcfc",
+            arrowcolor="#d8d8d8",
+            lightcolor="#f5f5f5",
+            darkcolor="#f5f5f5",
+            relief="flat"
+        )
+
+        principal = ttk.Frame(self.parent, style="Blanc.TFrame")
         principal.pack(fill="both", expand=True, padx=0, pady=0)
 
         self.afficher_banniere(principal)
 
-        tk.Label(
+        formulaire = ttk.LabelFrame(
             principal,
-            text="CONSO EDF",
-            font=("Segoe UI", 20, "bold"),
-            fg=BLEU_FONCE,
-            bg="white"
-        ).pack(pady=(12, 6))
+            text="Nouveau relevé EDF",
+            padding=10,
+            style="Blanc.TLabelframe"
+        )
+        formulaire.pack(fill="x", padx=10, pady=5)
 
-        # Formulaire de saisie
-        cadre_saisie = tk.LabelFrame(
+        for colonne, champ in enumerate(CHAMPS_SAISIE):
+            formulaire.grid_columnconfigure(colonne, weight=1, uniform="champs_edf")
+
+            ttk.Label(
+                formulaire,
+                text=champ,
+                style="Blanc.TLabel",
+                anchor="center"
+            ).grid(row=0, column=colonne, padx=5, pady=4, sticky="ew")
+
+            entree = ttk.Entry(formulaire, width=12, style="Blanc.TEntry")
+            entree.grid(row=1, column=colonne, padx=5, pady=4, sticky="ew")
+            self.entrees[champ] = entree
+
+        for index, champ in enumerate(CHAMPS_SAISIE):
+            if index < len(CHAMPS_SAISIE) - 1:
+                suivant = CHAMPS_SAISIE[index + 1]
+                self.entrees[champ].bind(
+                    "<Return>",
+                    lambda event, nom=suivant: self.focus_champ(nom)
+                )
+            else:
+                self.entrees[champ].bind(
+                    "<Return>",
+                    lambda event: self.action_formulaire()
+                )
+
+        self.bouton_ajouter = ttk.Button(
+            formulaire,
+            text="Ajouter le relevé",
+            command=self.action_formulaire,
+            style="Bleu.TButton"
+        )
+        self.bouton_ajouter.grid(row=2, column=0, columnspan=3, pady=8)
+
+        self.bouton_annuler = ttk.Button(
+            formulaire,
+            text="Annuler la modification",
+            command=self.annuler_modification,
+            state="disabled",
+            style="Bleu.TButton"
+        )
+        self.bouton_annuler.grid(row=2, column=3, columnspan=3, pady=8)
+
+        cadre = ttk.LabelFrame(
             principal,
-            text="Saisie d'un relevé",
+            text="Historique des relevés",
+            padding=10,
+            style="Blanc.TLabelframe"
+        )
+        cadre.pack(fill="both", expand=True, padx=10, pady=5)
+
+        style.configure(
+            "Historique.Treeview",
+            rowheight=25,
+            font=("Segoe UI", 10),
+            background="#ffffff",
+            fieldbackground="#ffffff",
+            foreground="#202020"
+        )
+        style.configure(
+            "Historique.Treeview.Heading",
+            background="#cfe8fb",
+            foreground=BLEU_FONCE,
             font=("Segoe UI", 10, "bold"),
-            fg=BLEU_FONCE,
-            bg="white",
-            padx=12,
-            pady=10
+            relief="flat",
+            padding=(5, 7)
         )
-        cadre_saisie.pack(fill="x", padx=16, pady=(0, 10))
 
-        champs_saisie = (
-            "Date",
-            "AB",
-            "HC",
-            "HP",
-            "Année",
-            "TOTAL HC",
-            "TOTAL HP",
-        )
-        placeholders = {
-            "Date": "ex. 2026-01-15",
-            "AB": "0,00",
-            "HC": "0,00",
-            "HP": "0,00",
-            "Année": "2026",
-            "TOTAL HC": "0,00",
-            "TOTAL HP": "0,00",
-        }
-
-        for idx, nom in enumerate(champs_saisie):
-            tk.Label(
-                cadre_saisie,
-                text=nom,
-                font=("Segoe UI", 9, "bold"),
-                fg="#333333",
-                bg="white"
-            ).grid(row=0, column=idx, padx=5, pady=(0, 2), sticky="w")
-
-            entree = tk.Entry(cadre_saisie, font=("Segoe UI", 10), width=13)
-            entree.grid(row=1, column=idx, padx=5, pady=(0, 4), sticky="ew")
-            self.champs[nom] = entree
-
-            tk.Label(
-                cadre_saisie,
-                text=placeholders[nom],
-                font=("Segoe UI", 8),
-                fg="#888888",
-                bg="white"
-            ).grid(row=2, column=idx, padx=5, sticky="w")
-
-        cadre_boutons = tk.Frame(cadre_saisie, bg="white")
-        cadre_boutons.grid(row=1, column=len(champs_saisie), rowspan=2, padx=(10, 2))
-
-        tk.Button(
-            cadre_boutons,
-            text="Ajouter / Enregistrer",
-            command=self.ajouter_ou_modifier_ligne,
-            font=("Segoe UI", 9, "bold"),
-            fg="white",
-            bg=BLEU,
-            activebackground=BLEU_FONCE,
-            activeforeground="white",
-            relief="flat",
-            padx=10,
-            pady=6,
-            cursor="hand2"
-        ).pack(side="left", padx=(0, 6))
-
-        tk.Button(
-            cadre_boutons,
-            text="Nouveau",
-            command=self.effacer_formulaire,
-            font=("Segoe UI", 9),
-            fg="#333333",
-            bg="#e3f2fd",
-            relief="flat",
-            padx=10,
-            pady=6,
-            cursor="hand2"
-        ).pack(side="left", padx=(0, 6))
-
-        tk.Button(
-            cadre_boutons,
-            text="Supprimer sélection",
-            command=self.supprimer_selection,
-            font=("Segoe UI", 9),
-            fg="#333333",
-            bg="#eceff1",
-            relief="flat",
-            padx=10,
-            pady=6,
-            cursor="hand2"
-        ).pack(side="left")
-
-        # Tableau
-        cadre_tableau = tk.Frame(principal, bg="white")
-        cadre_tableau.pack(fill="both", expand=True, padx=16, pady=(0, 8))
-
-        style = ttk.Style()
-        style.configure("Edf.Treeview", font=("Segoe UI", 9), rowheight=28)
-        style.configure("Edf.Treeview.Heading", font=("Segoe UI", 9, "bold"))
-
-        self.tree = ttk.Treeview(
-            cadre_tableau,
-            columns=COLONNES,
+        colonnes = [c.lower() for c in CHAMPS]
+        self.tableau = ttk.Treeview(
+            cadre,
+            columns=colonnes,
             show="headings",
-            style="Edf.Treeview",
-            selectmode="browse"
+            selectmode="browse",
+            style="Historique.Treeview"
         )
 
-        for col in COLONNES:
-            self.tree.heading(col, text=col)
-            largeur = 110 if col == "Date" else 92
-            ancrage = "center" if col == "Date" else "e"
-            self.tree.column(col, width=largeur, anchor=ancrage, stretch=True)
+        for champ in CHAMPS:
+            self.tableau.heading(champ.lower(), text=champ)
+            largeur = 110 if champ == "Date" else 88
+            self.tableau.column(
+                champ.lower(),
+                width=largeur,
+                minwidth=60,
+                anchor="center",
+                stretch=True
+            )
 
-        scroll_y = ttk.Scrollbar(cadre_tableau, orient="vertical", command=self.tree.yview)
-        scroll_x = ttk.Scrollbar(cadre_tableau, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=scroll_y.set, xscrollcommand=scroll_x.set)
+        barre_defilement = ttk.Scrollbar(
+            cadre,
+            orient="vertical",
+            command=self.tableau.yview,
+            style="Clair.Vertical.TScrollbar"
+        )
+        self.tableau.configure(yscrollcommand=barre_defilement.set)
 
-        self.tree.grid(row=0, column=0, sticky="nsew")
-        scroll_y.grid(row=0, column=1, sticky="ns")
-        scroll_x.grid(row=1, column=0, sticky="ew")
+        self.tableau.pack(side="left", fill="both", expand=True)
+        barre_defilement.pack(side="right", fill="y")
 
-        cadre_tableau.grid_rowconfigure(0, weight=1)
-        cadre_tableau.grid_columnconfigure(0, weight=1)
+        self.tableau.bind("<<TreeviewSelect>>", self.charger_releve_a_modifier)
 
-        self.tree.bind("<<TreeviewSelect>>", self.charger_selection_dans_formulaire)
+        boutons = ttk.Frame(principal, style="Blanc.TFrame")
+        boutons.pack(fill="x", padx=10, pady=8)
 
-        self.label_statut = tk.Label(
+        definitions = [
+            ("importer", "Importer CSV", self.importer_csv),
+            ("ouvrir", "Ouvrir un fichier", self.ouvrir),
+            ("enregistrer", "Enregistrer", self.enregistrer),
+            ("supprimer", "Supprimer le relevé sélectionné", self.supprimer),
+            ("graphique", "Voir les graphiques", self.afficher_graphiques),
+        ]
+
+        for cle, texte, commande in definitions:
+            self.icones_boutons[cle] = self.creer_icone(cle)
+            ttk.Button(
+                boutons,
+                text=texte,
+                image=self.icones_boutons[cle],
+                compound="left",
+                command=commande,
+                style="ActionBlanche.TButton",
+                takefocus=False
+            ).pack(side="left", fill="x", expand=True, padx=4, ipady=7)
+
+        self.statut = ttk.Label(
             principal,
-            text="Colonnes 2 à 7 à 2 décimales · % AB, % HC, % HP : évolution depuis la 1re date · TOTAL H = TOTAL HC + TOTAL HP",
-            font=("Segoe UI", 9),
-            fg="#555555",
-            bg="white"
+            text="Aucun fichier ouvert · Année auto · % AB/% HC/% HP depuis la 1re date · TOTAL H = TOTAL HC + TOTAL HP",
+            style="Blanc.TLabel"
         )
-        self.label_statut.pack(anchor="w", padx=16, pady=(0, 8))
+        self.statut.pack(pady=5)
+
+    # --------------------------------------------------------
+    # DATES, TRI ET CALCULS
+    # --------------------------------------------------------
+
+    def date_objet(self, valeur):
+        texte = str(valeur or "").strip()
+        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
+            try:
+                return datetime.strptime(texte, fmt)
+            except ValueError:
+                pass
+        return None
+
+    def cle_date(self, releve):
+        dt = self.date_objet(releve.get("Date", ""))
+        if dt is not None:
+            return (0, dt)
+        return (1, str(releve.get("Date", "")).strip())
+
+    def trier_releves(self):
+        self.releves.sort(key=self.cle_date)
 
     def _calculer_lignes_enrichies(self):
-        """Calcule % AB, % HC, % HP (évolution depuis la 1re valeur valide) et TOTAL H."""
         base_ab = None
         base_hc = None
         base_hp = None
 
-        for ligne in self.lignes:
+        for releve in self.releves:
             if base_ab is None:
-                v = parse_nombre(ligne.get("AB"))
+                v = parse_nombre(releve.get("AB"))
                 if v is not None and v != 0:
                     base_ab = v
             if base_hc is None:
-                v = parse_nombre(ligne.get("HC"))
+                v = parse_nombre(releve.get("HC"))
                 if v is not None and v != 0:
                     base_hc = v
             if base_hp is None:
-                v = parse_nombre(ligne.get("HP"))
+                v = parse_nombre(releve.get("HP"))
                 if v is not None and v != 0:
                     base_hp = v
 
-        resultat = []
-        for ligne in self.lignes:
-            date_val = str(ligne.get("Date", "")).strip()
-            ab_val = parse_nombre(ligne.get("AB"))
-            hc_val = parse_nombre(ligne.get("HC"))
-            hp_val = parse_nombre(ligne.get("HP"))
-            annee_val = str(ligne.get("Année", "")).strip()
-            total_hc_val = parse_nombre(ligne.get("TOTAL HC"))
-            total_hp_val = parse_nombre(ligne.get("TOTAL HP"))
+        lignes = []
+        for releve in self.releves:
+            date_val = str(releve.get("Date", "")).strip()
+            ab_val = parse_nombre(releve.get("AB"))
+            hc_val = parse_nombre(releve.get("HC"))
+            hp_val = parse_nombre(releve.get("HP"))
+            total_hc_val = parse_nombre(releve.get("TOTAL HC"))
+            total_hp_val = parse_nombre(releve.get("TOTAL HP"))
 
             pct_ab = ((ab_val - base_ab) / base_ab * 100.0) if (ab_val is not None and base_ab) else None
             pct_hc = ((hc_val - base_hc) / base_hc * 100.0) if (hc_val is not None and base_hc) else None
@@ -415,7 +585,7 @@ class EdfPage:
             else:
                 total_h = None
 
-            ligne_enrichie = {
+            lignes.append({
                 "Date": date_val,
                 "AB": formater_2_dec(ab_val),
                 "% AB": formater_2_dec(pct_ab),
@@ -423,111 +593,310 @@ class EdfPage:
                 "% HC": formater_2_dec(pct_hc),
                 "HP": formater_2_dec(hp_val),
                 "% HP": formater_2_dec(pct_hp),
-                "Année": annee_val,
+                "Année": extraire_annee(date_val),
                 "TOTAL HC": formater_2_dec(total_hc_val),
                 "TOTAL HP": formater_2_dec(total_hp_val),
                 "TOTAL H": formater_2_dec(total_h),
-            }
-            resultat.append(ligne_enrichie)
+            })
 
-        return resultat
+        return lignes
 
-    def rafraichir_tableau(self):
-        for item in self.tree.get_children():
-            self.tree.delete(item)
+    # --------------------------------------------------------
+    # FORMULAIRE ET HISTORIQUE
+    # --------------------------------------------------------
 
-        lignes_enrichies = self._calculer_lignes_enrichies()
-        for ligne in lignes_enrichies:
-            valeurs = [ligne.get(col, "") for col in COLONNES]
-            self.tree.insert("", "end", values=valeurs)
+    def focus_champ(self, nom):
+        self.entrees[nom].focus_set()
+        return "break"
 
-    def effacer_formulaire(self):
-        for entree in self.champs.values():
-            entree.delete(0, tk.END)
-        self.tree.selection_remove(self.tree.selection())
-
-    def charger_selection_dans_formulaire(self, event=None):
-        selection = self.tree.selection()
-        if not selection:
-            return
-        index = self.tree.index(selection[0])
-        if 0 <= index < len(self.lignes):
-            ligne = self.lignes[index]
-            for nom, entree in self.champs.items():
-                entree.delete(0, tk.END)
-                val = ligne.get(nom, "")
-                if nom in ("AB", "HC", "HP", "TOTAL HC", "TOTAL HP") and val != "":
-                    val = formater_2_dec(val)
-                entree.insert(0, val)
-
-    def ajouter_ou_modifier_ligne(self):
+    def lire_formulaire(self):
         donnees = {}
         champs_numeriques = ("AB", "HC", "HP", "TOTAL HC", "TOTAL HP")
-
-        for nom, entree in self.champs.items():
-            texte = entree.get().strip()
-            if nom in champs_numeriques and texte:
+        for champ in CHAMPS_SAISIE:
+            texte = self.entrees[champ].get().strip()
+            if champ in champs_numeriques and texte:
                 if parse_nombre(texte) is None:
                     messagebox.showwarning(
                         "Valeur invalide",
-                        f"Le champ « {nom} » doit être un nombre valide.",
+                        f"Le champ « {champ} » doit être un nombre valide.",
                         parent=self.toplevel
                     )
-                    return
+                    return None
                 texte = formater_2_dec(texte)
-            donnees[nom] = texte
+            donnees[champ] = texte
+        donnees["Année"] = extraire_annee(donnees["Date"])
+        return donnees
 
-        if not any(donnees.values()):
+    def vider_formulaire(self):
+        for entree in self.entrees.values():
+            entree.delete(0, tk.END)
+        self.index_modification = None
+        self.bouton_ajouter.config(text="Ajouter le relevé")
+        self.bouton_annuler.config(state="disabled")
+
+    def actualiser(self):
+        for element in self.tableau.get_children():
+            self.tableau.delete(element)
+
+        for index, ligne in enumerate(self._calculer_lignes_enrichies()):
+            valeurs = [ligne.get(champ, "") for champ in CHAMPS]
+            self.tableau.insert("", "end", iid=str(index), values=valeurs)
+
+    def afficher_dernier_releve(self):
+        if not self.releves:
             return
+        dernier_id = str(len(self.releves) - 1)
+        self.tableau.see(dernier_id)
+        self.tableau.focus(dernier_id)
 
-        selection = self.tree.selection()
-        if selection:
-            index = self.tree.index(selection[0])
-            self.lignes[index] = donnees
-        else:
-            self.lignes.append(donnees)
+    def action_formulaire(self):
+        if self.index_modification is not None:
+            return self.valider_modification()
+        return self.ajouter()
 
-        self.enregistrer_donnees()
-        self.rafraichir_tableau()
-        self.effacer_formulaire()
+    def ajouter(self):
+        releve = self.lire_formulaire()
+        if releve is None:
+            return "break"
+        if not releve["Date"]:
+            messagebox.showwarning("Date manquante", "Merci de renseigner la date.", parent=self.toplevel)
+            self.entrees["Date"].focus_set()
+            return "break"
 
-    def supprimer_selection(self):
-        selection = self.tree.selection()
+        self.releves.append(releve)
+        self.trier_releves()
+        self.actualiser()
+        self.vider_formulaire()
+        self.statut.config(text="Relevé ajouté. Pensez à enregistrer.")
+        return "break"
+
+    def charger_releve_a_modifier(self, evenement=None):
+        selection = self.tableau.selection()
         if not selection:
             return
-        index = self.tree.index(selection[0])
-        if 0 <= index < len(self.lignes):
-            del self.lignes[index]
-            self.enregistrer_donnees()
-            self.rafraichir_tableau()
-            self.effacer_formulaire()
+        index = int(selection[0])
+        if not (0 <= index < len(self.releves)):
+            return
+        releve = self.releves[index]
 
-    def charger_donnees(self):
-        if not os.path.isfile(self.fichier_donnees):
-            self.lignes = []
+        for champ in CHAMPS_SAISIE:
+            self.entrees[champ].delete(0, tk.END)
+            self.entrees[champ].insert(0, str(releve.get(champ, "")))
+
+        self.index_modification = index
+        self.bouton_ajouter.config(text="Valider la modification")
+        self.bouton_annuler.config(state="normal")
+        self.entrees["Date"].focus_set()
+        self.statut.config(text="Modification du relevé sélectionné")
+
+    def valider_modification(self):
+        releve = self.lire_formulaire()
+        if releve is None:
+            return "break"
+        if not releve["Date"]:
+            messagebox.showwarning("Date manquante", "Merci de renseigner la date.", parent=self.toplevel)
+            self.entrees["Date"].focus_set()
+            return "break"
+        if self.index_modification is None:
+            return self.ajouter()
+
+        self.releves[self.index_modification] = releve
+        self.trier_releves()
+        self.actualiser()
+        self.vider_formulaire()
+        self.statut.config(text="Relevé modifié. Pensez à enregistrer.")
+        return "break"
+
+    def annuler_modification(self):
+        self.vider_formulaire()
+        self.tableau.selection_remove(self.tableau.selection())
+        self.statut.config(text="Modification annulée.")
+
+    # --------------------------------------------------------
+    # IMPORT CSV, OUVERTURE, ENREGISTREMENT, SUPPRESSION
+    # --------------------------------------------------------
+
+    def importer_csv(self):
+        chemin = filedialog.askopenfilename(
+            title="Importer les données EDF",
+            filetypes=[("Fichiers CSV", "*.csv"), ("Tous les fichiers", "*.*")]
+        )
+        if not chemin:
+            return
+
+        if not messagebox.askyesno(
+            "Remplacer les données",
+            "Cette importation va remplacer tous les relevés actuellement affichés.\n\nSouhaitez-vous continuer ?",
+            parent=self.toplevel
+        ):
+            return
+
+        try:
+            with open(chemin, "r", encoding="utf-8-sig", newline="") as fichier_csv:
+                extrait = fichier_csv.read(4096)
+                fichier_csv.seek(0)
+                try:
+                    dialecte = csv.Sniffer().sniff(extrait, delimiters=",;")
+                except csv.Error:
+                    dialecte = csv.excel
+
+                lecteur = csv.DictReader(fichier_csv, dialect=dialecte)
+                nouveaux = []
+                for ligne in lecteur:
+                    date_val = (ligne.get("Date", "") or "").strip()
+                    if not date_val and not any((v or "").strip() for v in ligne.values()):
+                        continue
+                    nouveaux.append({
+                        "Date": date_val,
+                        "AB": (ligne.get("AB", "") or "").strip(),
+                        "HC": (ligne.get("HC", "") or "").strip(),
+                        "HP": (ligne.get("HP", "") or "").strip(),
+                        "Année": extraire_annee(date_val),
+                        "TOTAL HC": (ligne.get("TOTAL HC", "") or "").strip(),
+                        "TOTAL HP": (ligne.get("TOTAL HP", "") or "").strip(),
+                    })
+
+            if not nouveaux:
+                raise ValueError("Aucun relevé trouvé dans le fichier.")
+
+            self.releves = nouveaux
+            self.trier_releves()
+            self.actualiser()
+            self.vider_formulaire()
+            self.fichier = None
+            self.statut.config(text=f"{len(self.releves)} relevés importés depuis le CSV.")
+        except Exception as erreur:
+            messagebox.showerror("Erreur d'importation", str(erreur), parent=self.toplevel)
+
+    def charger_dernier_fichier(self):
+        chemin = self.parametres.get("dernier_fichier")
+        if not chemin or not os.path.isfile(chemin):
             return
         try:
-            with open(self.fichier_donnees, "r", encoding="utf-8") as f:
-                contenu = json.load(f)
-            if isinstance(contenu, list):
-                self.lignes = contenu
-            elif isinstance(contenu, dict):
-                self.lignes = list(contenu.get("lignes", []))
+            with open(chemin, "r", encoding="utf-8") as f:
+                donnees = json.load(f)
+            if isinstance(donnees, list):
+                self.releves = donnees
+            elif isinstance(donnees, dict):
+                self.releves = list(donnees.get("releves", []))
+            else:
+                return
+            self.fichier = chemin
+            self.trier_releves()
+            self.actualiser()
+            self.afficher_dernier_releve()
+            self.statut.config(text="Fichier chargé : " + os.path.basename(chemin))
         except Exception as erreur:
-            messagebox.showwarning(
-                "Chargement EDF",
-                f"Impossible de charger les données précédentes.\n\n{erreur}",
-                parent=self.toplevel
-            )
-            self.lignes = []
+            messagebox.showerror("Erreur de chargement", str(erreur), parent=self.toplevel)
 
-    def enregistrer_donnees(self):
+    def ouvrir(self):
+        chemin = filedialog.askopenfilename(
+            title="Ouvrir les relevés EDF",
+            filetypes=[("Fichiers JSON", "*.json")]
+        )
+        if not chemin:
+            return
         try:
-            with open(self.fichier_donnees, "w", encoding="utf-8") as f:
-                json.dump({"lignes": self.lignes}, f, ensure_ascii=False, indent=2)
+            with open(chemin, "r", encoding="utf-8") as f:
+                donnees = json.load(f)
+            if isinstance(donnees, list):
+                self.releves = donnees
+            elif isinstance(donnees, dict) and isinstance(donnees.get("releves"), list):
+                self.releves = list(donnees["releves"])
+            else:
+                raise ValueError("Format de fichier incorrect.")
+            self.fichier = chemin
+            self.trier_releves()
+            self.actualiser()
+            self.memoriser_fichier()
+            self.vider_formulaire()
+            self.afficher_dernier_releve()
+            self.statut.config(text="Fichier ouvert : " + os.path.basename(chemin))
+        except Exception as erreur:
+            messagebox.showerror("Erreur", str(erreur), parent=self.toplevel)
+
+    def enregistrer(self):
+        if not self.fichier:
+            chemin = filedialog.asksaveasfilename(
+                title="Enregistrer les relevés EDF",
+                defaultextension=".json",
+                initialfile="edf.json",
+                filetypes=[("Fichiers JSON", "*.json")]
+            )
+            if not chemin:
+                return
+            self.fichier = chemin
+        try:
+            with open(self.fichier, "w", encoding="utf-8") as f:
+                json.dump(self.releves, f, ensure_ascii=False, indent=2)
+            self.memoriser_fichier()
+            self.statut.config(text="Relevés enregistrés sur votre PC.")
+        except Exception as erreur:
+            messagebox.showerror("Erreur", str(erreur), parent=self.toplevel)
+
+    def supprimer(self):
+        selection = self.tableau.selection()
+        if not selection:
+            messagebox.showinfo("Sélection", "Sélectionnez d'abord un relevé.", parent=self.toplevel)
+            return
+        if not messagebox.askyesno("Confirmation", "Supprimer le relevé sélectionné ?", parent=self.toplevel):
+            return
+        del self.releves[int(selection[0])]
+        self.vider_formulaire()
+        self.actualiser()
+        self.statut.config(text="Relevé supprimé. Pensez à enregistrer.")
+
+    # --------------------------------------------------------
+    # GRAPHIQUES
+    # --------------------------------------------------------
+
+    def afficher_graphiques(self):
+        lignes = self._calculer_lignes_enrichies()
+        if not lignes:
+            messagebox.showinfo("Graphiques", "Aucun relevé à afficher.", parent=self.toplevel)
+            return
+
+        try:
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+            from matplotlib.figure import Figure
         except Exception as erreur:
             messagebox.showerror(
-                "Enregistrement EDF",
-                f"Impossible d'enregistrer les données.\n\n{erreur}",
+                "Erreur graphique",
+                "Impossible de charger le module graphique :\n" + str(erreur),
                 parent=self.toplevel
             )
+            return
+
+        points = []
+        for ligne in lignes:
+            dt = self.date_objet(ligne.get("Date", ""))
+            if dt is not None:
+                points.append((dt, ligne))
+
+        if not points:
+            messagebox.showinfo("Graphiques", "Aucune date valide pour tracer le graphique.", parent=self.toplevel)
+            return
+
+        fenetre = tk.Toplevel(self.toplevel)
+        fenetre.title("Graphiques EDF")
+        fenetre.configure(bg="white")
+        fenetre.geometry("960x580")
+
+        figure = Figure(figsize=(9.5, 5.4), dpi=100)
+        axe = figure.add_subplot(111)
+
+        dates = [p[0] for p in points]
+        for serie, label in (("% AB", "% AB"), ("% HC", "% HC"), ("% HP", "% HP")):
+            valeurs = [parse_nombre(p[1].get(serie)) for p in points]
+            if any(v is not None for v in valeurs):
+                axe.plot(dates, [v if v is not None else 0.0 for v in valeurs], marker="o", label=label)
+
+        axe.set_title("Évolution depuis la première date (%)")
+        axe.set_ylabel("%")
+        axe.grid(True, linestyle="--", alpha=0.4)
+        axe.legend()
+        figure.autofmt_xdate()
+
+        canvas = FigureCanvasTkAgg(figure, master=fenetre)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True, padx=10, pady=10)
