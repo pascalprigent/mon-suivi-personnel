@@ -14,8 +14,6 @@ from PIL import Image, ImageDraw, ImageTk
 # CONFIGURATION EDF
 # ============================================================
 
-HAUTEUR_BANNIERE = 230
-
 CHAMPS = [
     "Date",
     "AB",
@@ -31,7 +29,6 @@ CHAMPS = [
 ]
 
 CHAMPS_SAISIE = ["Date", "AB", "HC", "HP", "TOTAL HC", "TOTAL HP"]
-COLONNES_2_A_7 = ("AB", "% AB", "HC", "% HC", "HP", "% HP")
 
 BLEU = "#1769aa"
 BLEU_FONCE = "#145a8d"
@@ -45,6 +42,11 @@ def dossier_application():
     dossier = os.path.join(dossier, "MonSuiviPersonnel")
     os.makedirs(dossier, exist_ok=True)
     return dossier
+
+
+FICHIER_PARAMETRES_EDF = os.path.join(
+    dossier_application(), "parametres_edf.json"
+)
 
 
 def chemin_ressource(nom_fichier):
@@ -93,11 +95,6 @@ def maximiser_fenetre(fenetre):
     toplevel.geometry(f"{largeur}x{hauteur}+0+0")
 
 
-FICHIER_PARAMETRES_EDF = os.path.join(
-    dossier_application(), "parametres_edf.json"
-)
-
-
 def parse_nombre(valeur):
     if valeur is None:
         return None
@@ -142,6 +139,7 @@ class EdfPage:
     def __init__(self, parent, retour_menu=None):
         self.parent = parent
         self.retour_menu = retour_menu
+
         self.releves = []
         self.fichier = None
         self.entrees = {}
@@ -185,8 +183,8 @@ class EdfPage:
     def precharger_graphiques(self):
         def charger_modules():
             try:
-                from matplotlib.figure import Figure
                 from matplotlib.backends.backend_agg import FigureCanvasAgg
+                from matplotlib.figure import Figure
 
                 figure = Figure(figsize=(2, 2), dpi=80)
                 canvas = FigureCanvasAgg(figure)
@@ -209,7 +207,7 @@ class EdfPage:
             bg=BLEU_CLAIR,
             bd=0,
             highlightthickness=0,
-            cursor="hand2" if peut_retourner else ""
+            cursor="hand2" if peut_retourner else "",
         )
         cadre.pack(fill="x", padx=0, pady=0)
         if peut_retourner:
@@ -226,7 +224,7 @@ class EdfPage:
                     bg=BLEU_CLAIR,
                     bd=0,
                     highlightthickness=0,
-                    cursor="hand2" if peut_retourner else ""
+                    cursor="hand2" if peut_retourner else "",
                 )
                 self.label_banniere.pack(fill="both", expand=True)
                 if peut_retourner:
@@ -246,11 +244,11 @@ class EdfPage:
 
         secours = tk.Label(
             cadre,
-            text="EDF",
+            text="CONSO EDF",
             font=("Segoe UI", 21, "bold"),
             fg=BLEU,
             bg=BLEU_CLAIR,
-            cursor="hand2" if peut_retourner else ""
+            cursor="hand2" if peut_retourner else "",
         )
         secours.pack(expand=True, pady=39)
         if peut_retourner:
@@ -270,7 +268,11 @@ class EdfPage:
 
     def _appliquer_redimension(self, largeur):
         self.redimensionnement_id = None
-        if self.image_banniere_originale is None or self.label_banniere is None or largeur <= 1:
+        if (
+            self.image_banniere_originale is None
+            or self.label_banniere is None
+            or largeur <= 1
+        ):
             return
         self.largeur_banniere = largeur
         img = self.image_banniere_originale
@@ -278,7 +280,7 @@ class EdfPage:
         resample = getattr(
             getattr(Image, "Resampling", Image),
             "LANCZOS",
-            Image.BICUBIC
+            Image.BICUBIC,
         )
         self.image_banniere = ImageTk.PhotoImage(
             img.resize((largeur, hauteur), resample)
@@ -303,7 +305,7 @@ class EdfPage:
             dessin.polygon(
                 [(3, 10), (15, 10), (19, 14), (33, 14), (31, 31), (4, 31)],
                 fill=clair,
-                outline=bleu
+                outline=bleu,
             )
             dessin.line((3, 14, 33, 14), fill=bleu, width=3)
         elif type_icone == "enregistrer":
@@ -363,7 +365,7 @@ class EdfPage:
             "Blanc.TLabelframe.Label",
             background="white",
             foreground="#202020",
-            font=("Segoe UI", 10, "bold")
+            font=("Segoe UI", 10, "bold"),
         )
         style.configure("Blanc.TLabel", background="white", foreground="#202020")
         style.configure("Blanc.TEntry", fieldbackground="white", foreground="#202020")
@@ -372,12 +374,12 @@ class EdfPage:
             background="#dceeff",
             foreground=BLEU_FONCE,
             padding=(12, 7),
-            font=("Segoe UI", 10, "bold")
+            font=("Segoe UI", 10, "bold"),
         )
         style.map(
             "Bleu.TButton",
             background=[("active", "#c5e3fb"), ("pressed", "#afd7f5")],
-            foreground=[("disabled", "#8a9aa8")]
+            foreground=[("disabled", "#8a9aa8")],
         )
         style.configure(
             "ActionBlanche.TButton",
@@ -388,12 +390,12 @@ class EdfPage:
             bordercolor="#e8e8e8",
             lightcolor="white",
             darkcolor="white",
-            relief="flat"
+            relief="flat",
         )
         style.map(
             "ActionBlanche.TButton",
             background=[("active", "#f3f8fc"), ("pressed", "#eaf4fc")],
-            foreground=[("active", BLEU_FONCE), ("pressed", BLEU_FONCE)]
+            foreground=[("active", BLEU_FONCE), ("pressed", BLEU_FONCE)],
         )
         style.configure(
             "Clair.Vertical.TScrollbar",
@@ -403,7 +405,7 @@ class EdfPage:
             arrowcolor="#d8d8d8",
             lightcolor="#f5f5f5",
             darkcolor="#f5f5f5",
-            relief="flat"
+            relief="flat",
         )
 
         principal = ttk.Frame(self.parent, style="Blanc.TFrame")
@@ -415,7 +417,7 @@ class EdfPage:
             principal,
             text="Nouveau relevé EDF",
             padding=10,
-            style="Blanc.TLabelframe"
+            style="Blanc.TLabelframe",
         )
         formulaire.pack(fill="x", padx=10, pady=5)
 
@@ -426,7 +428,7 @@ class EdfPage:
                 formulaire,
                 text=champ,
                 style="Blanc.TLabel",
-                anchor="center"
+                anchor="center",
             ).grid(row=0, column=colonne, padx=5, pady=4, sticky="ew")
 
             entree = ttk.Entry(formulaire, width=12, style="Blanc.TEntry")
@@ -438,19 +440,19 @@ class EdfPage:
                 suivant = CHAMPS_SAISIE[index + 1]
                 self.entrees[champ].bind(
                     "<Return>",
-                    lambda event, nom=suivant: self.focus_champ(nom)
+                    lambda event, nom=suivant: self.focus_champ(nom),
                 )
             else:
                 self.entrees[champ].bind(
                     "<Return>",
-                    lambda event: self.action_formulaire()
+                    lambda event: self.action_formulaire(),
                 )
 
         self.bouton_ajouter = ttk.Button(
             formulaire,
             text="Ajouter le relevé",
             command=self.action_formulaire,
-            style="Bleu.TButton"
+            style="Bleu.TButton",
         )
         self.bouton_ajouter.grid(row=2, column=0, columnspan=3, pady=8)
 
@@ -459,7 +461,7 @@ class EdfPage:
             text="Annuler la modification",
             command=self.annuler_modification,
             state="disabled",
-            style="Bleu.TButton"
+            style="Bleu.TButton",
         )
         self.bouton_annuler.grid(row=2, column=3, columnspan=3, pady=8)
 
@@ -467,7 +469,7 @@ class EdfPage:
             principal,
             text="Historique des relevés",
             padding=10,
-            style="Blanc.TLabelframe"
+            style="Blanc.TLabelframe",
         )
         cadre.pack(fill="both", expand=True, padx=10, pady=5)
 
@@ -477,7 +479,7 @@ class EdfPage:
             font=("Segoe UI", 10),
             background="#ffffff",
             fieldbackground="#ffffff",
-            foreground="#202020"
+            foreground="#202020",
         )
         style.configure(
             "Historique.Treeview.Heading",
@@ -485,7 +487,7 @@ class EdfPage:
             foreground=BLEU_FONCE,
             font=("Segoe UI", 10, "bold"),
             relief="flat",
-            padding=(5, 7)
+            padding=(5, 7),
         )
 
         colonnes = [c.lower() for c in CHAMPS]
@@ -494,7 +496,7 @@ class EdfPage:
             columns=colonnes,
             show="headings",
             selectmode="browse",
-            style="Historique.Treeview"
+            style="Historique.Treeview",
         )
 
         for champ in CHAMPS:
@@ -505,14 +507,14 @@ class EdfPage:
                 width=largeur,
                 minwidth=60,
                 anchor="center",
-                stretch=True
+                stretch=True,
             )
 
         barre_defilement = ttk.Scrollbar(
             cadre,
             orient="vertical",
             command=self.tableau.yview,
-            style="Clair.Vertical.TScrollbar"
+            style="Clair.Vertical.TScrollbar",
         )
         self.tableau.configure(yscrollcommand=barre_defilement.set)
 
@@ -541,13 +543,13 @@ class EdfPage:
                 compound="left",
                 command=commande,
                 style="ActionBlanche.TButton",
-                takefocus=False
+                takefocus=False,
             ).pack(side="left", fill="x", expand=True, padx=4, ipady=7)
 
         self.statut = ttk.Label(
             principal,
             text="Aucun fichier ouvert · Année auto · % AB/% HC/% HP depuis la 1re date · TOTAL H = TOTAL HC + TOTAL HP",
-            style="Blanc.TLabel"
+            style="Blanc.TLabel",
         )
         self.statut.pack(pady=5)
 
@@ -601,9 +603,21 @@ class EdfPage:
             total_hc_val = parse_nombre(releve.get("TOTAL HC"))
             total_hp_val = parse_nombre(releve.get("TOTAL HP"))
 
-            pct_ab = ((ab_val - base_ab) / base_ab * 100.0) if (ab_val is not None and base_ab) else None
-            pct_hc = ((hc_val - base_hc) / base_hc * 100.0) if (hc_val is not None and base_hc) else None
-            pct_hp = ((hp_val - base_hp) / base_hp * 100.0) if (hp_val is not None and base_hp) else None
+            pct_ab = (
+                ((ab_val - base_ab) / base_ab * 100.0)
+                if (ab_val is not None and base_ab)
+                else None
+            )
+            pct_hc = (
+                ((hc_val - base_hc) / base_hc * 100.0)
+                if (hc_val is not None and base_hc)
+                else None
+            )
+            pct_hp = (
+                ((hp_val - base_hp) / base_hp * 100.0)
+                if (hp_val is not None and base_hp)
+                else None
+            )
 
             if total_hc_val is not None or total_hp_val is not None:
                 total_h = (total_hc_val or 0.0) + (total_hp_val or 0.0)
@@ -644,7 +658,7 @@ class EdfPage:
                     messagebox.showwarning(
                         "Valeur invalide",
                         f"Le champ « {champ} » doit être un nombre valide.",
-                        parent=self.toplevel
+                        parent=self.toplevel,
                     )
                     return None
                 texte = formater_2_dec(texte)
@@ -684,7 +698,11 @@ class EdfPage:
         if releve is None:
             return "break"
         if not releve["Date"]:
-            messagebox.showwarning("Date manquante", "Merci de renseigner la date.", parent=self.toplevel)
+            messagebox.showwarning(
+                "Date manquante",
+                "Merci de renseigner la date.",
+                parent=self.toplevel,
+            )
             self.entrees["Date"].focus_set()
             return "break"
 
@@ -719,7 +737,11 @@ class EdfPage:
         if releve is None:
             return "break"
         if not releve["Date"]:
-            messagebox.showwarning("Date manquante", "Merci de renseigner la date.", parent=self.toplevel)
+            messagebox.showwarning(
+                "Date manquante",
+                "Merci de renseigner la date.",
+                parent=self.toplevel,
+            )
             self.entrees["Date"].focus_set()
             return "break"
         if self.index_modification is None:
@@ -744,7 +766,7 @@ class EdfPage:
     def importer_csv(self):
         chemin = filedialog.askopenfilename(
             title="Importer les données EDF",
-            filetypes=[("Fichiers CSV", "*.csv"), ("Tous les fichiers", "*.*")]
+            filetypes=[("Fichiers CSV", "*.csv"), ("Tous les fichiers", "*.*")],
         )
         if not chemin:
             return
@@ -752,7 +774,7 @@ class EdfPage:
         if not messagebox.askyesno(
             "Remplacer les données",
             "Cette importation va remplacer tous les relevés actuellement affichés.\n\nSouhaitez-vous continuer ?",
-            parent=self.toplevel
+            parent=self.toplevel,
         ):
             return
 
@@ -817,7 +839,7 @@ class EdfPage:
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
             title="Ouvrir les relevés EDF",
-            filetypes=[("Fichiers JSON", "*.json")]
+            filetypes=[("Fichiers JSON", "*.json")],
         )
         if not chemin:
             return
@@ -846,7 +868,7 @@ class EdfPage:
                 title="Enregistrer les relevés EDF",
                 defaultextension=".json",
                 initialfile="edf.json",
-                filetypes=[("Fichiers JSON", "*.json")]
+                filetypes=[("Fichiers JSON", "*.json")],
             )
             if not chemin:
                 return
@@ -862,9 +884,17 @@ class EdfPage:
     def supprimer(self):
         selection = self.tableau.selection()
         if not selection:
-            messagebox.showinfo("Sélection", "Sélectionnez d'abord un relevé.", parent=self.toplevel)
+            messagebox.showinfo(
+                "Sélection",
+                "Sélectionnez d'abord un relevé.",
+                parent=self.toplevel,
+            )
             return
-        if not messagebox.askyesno("Confirmation", "Supprimer le relevé sélectionné ?", parent=self.toplevel):
+        if not messagebox.askyesno(
+            "Confirmation",
+            "Supprimer le relevé sélectionné ?",
+            parent=self.toplevel,
+        ):
             return
         del self.releves[int(selection[0])]
         self.vider_formulaire()
@@ -888,7 +918,7 @@ class EdfPage:
             messagebox.showerror(
                 "Erreur graphique",
                 "Impossible de charger le module graphique :\n" + str(erreur),
-                parent=self.toplevel
+                parent=self.toplevel,
             )
             return
 
@@ -899,7 +929,11 @@ class EdfPage:
                 points.append((dt, ligne))
 
         if not points:
-            messagebox.showinfo("Graphiques", "Aucune date valide pour tracer le graphique.", parent=self.toplevel)
+            messagebox.showinfo(
+                "Graphiques",
+                "Aucune date valide pour tracer le graphique.",
+                parent=self.toplevel,
+            )
             return
 
         fenetre = tk.Toplevel(self.toplevel)
@@ -914,7 +948,12 @@ class EdfPage:
         for serie, label in (("% AB", "% AB"), ("% HC", "% HC"), ("% HP", "% HP")):
             valeurs = [parse_nombre(p[1].get(serie)) for p in points]
             if any(v is not None for v in valeurs):
-                axe.plot(dates, [v if v is not None else 0.0 for v in valeurs], marker="o", label=label)
+                axe.plot(
+                    dates,
+                    [v if v is not None else 0.0 for v in valeurs],
+                    marker="o",
+                    label=label,
+                )
 
         axe.set_title("Évolution depuis la première date (%)")
         axe.set_ylabel("%")
@@ -925,8 +964,3 @@ class EdfPage:
         canvas = FigureCanvasTkAgg(figure, master=fenetre)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=10, pady=10)
-
-<ElicitationsGroup message="Pour aller plus loin sur Edf.py :">
-  <Elicitation label="Ajouter l'édition directe d'une cellule au double-clic" query="Ajoute l'édition directe d'une cellule au double-clic dans le tableau de Edf.py." />
-  <Elicitation label="Afficher le signe + sur les évolutions positives" query="Affiche un signe + devant les valeurs positives de % AB, % HC et % HP dans Edf.py." />
-</ElicitationsGroup>
