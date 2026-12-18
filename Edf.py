@@ -34,7 +34,7 @@ BLEU = "#1769aa"
 BLEU_FONCE = "#145a8d"
 BLEU_CLAIR = "#eaf4fc"
 
-FICHIER_BANNIERE_EDF = "Banniere_Edf.png"
+FICHIER_BANNIERE_EDF = "Bannière_Edf.png"
 
 
 def dossier_application():
@@ -57,6 +57,8 @@ def chemin_ressource(nom_fichier):
         nom_fichier,
         nom_fichier.replace("é", "e"),
         nom_fichier.replace("e", "é"),
+        nom_fichier.replace("è", "e"),
+        nom_fichier.replace("e", "è"),
         nom_fichier.lower(),
     ]
 
@@ -213,10 +215,28 @@ class EdfPage:
         if peut_retourner:
             cadre.bind("<Button-1>", lambda e: self.revenir_menu())
 
-        chemin = chemin_ressource(FICHIER_BANNIERE_EDF)
-        if os.path.isfile(chemin):
+        noms_candidats = [
+            FICHIER_BANNIERE_EDF,
+            "Bannière_Edf.png",
+            "Banniere_Edf.png",
+            "bannière_edf.png",
+            "banniere_edf.png",
+            os.path.join("assets", "Bannière_Edf.png"),
+            os.path.join("assets", "Banniere_Edf.png"),
+            os.path.join("images", "Bannière_Edf.png"),
+            os.path.join("images", "Banniere_Edf.png"),
+        ]
+
+        chemin_trouve = None
+        for nom in noms_candidats:
+            chemin = chemin_ressource(nom)
+            if os.path.isfile(chemin):
+                chemin_trouve = chemin
+                break
+
+        if chemin_trouve:
             try:
-                with Image.open(chemin) as img:
+                with Image.open(chemin_trouve) as img:
                     self.image_banniere_originale = img.convert("RGB")
 
                 self.label_banniere = tk.Label(
@@ -239,8 +259,10 @@ class EdfPage:
                 )
                 self._appliquer_redimension(largeur_init)
                 return
-            except Exception:
+            except Exception as erreur:
                 self.image_banniere_originale = None
+                if hasattr(self, "statut"):
+                    self.statut.config(text=f"Erreur bannière EDF : {erreur}")
 
         secours = tk.Label(
             cadre,
