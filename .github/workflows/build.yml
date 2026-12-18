@@ -29,7 +29,18 @@ jobs:
 
       - name: Compiler le programme
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name MonSuiviPersonnel --paths . --hidden-import laboratoire --hidden-import Edf --hidden-import poubelles --collect-all matplotlib --add-data "banniere_laboratoire.png;." --add-data "Bannière menu.png;." --add-data "Bannière_Poubelles.png;." application.py
+          pyinstaller --noconfirm --onedir --windowed `
+            --name MonSuiviPersonnel `
+            --paths . `
+            --hidden-import laboratoire `
+            --hidden-import Edf `
+            --hidden-import poubelles `
+            --collect-all matplotlib `
+            --add-data "banniere_laboratoire.png;." `
+            --add-data "Bannière menu.png;." `
+            --add-data "Bannière_Poubelles.png;." `
+            --add-data "Bannière_Edf.png;." `
+            application.py
 
       - name: Publier le dossier du programme
         uses: actions/upload-artifact@v4
