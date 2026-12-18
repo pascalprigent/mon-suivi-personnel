@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 import tkinter as tk
+import unicodedata
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
@@ -50,33 +51,38 @@ FICHIER_PARAMETRES_EDF = os.path.join(
 
 
 def chemin_ressource(nom_fichier):
-    dossier_script = os.path.dirname(os.path.abspath(__file__))
-    dossier_pyinstaller = getattr(sys, "_MEIPASS", None)
+    dossiers = []
+
+    if getattr(sys, "frozen", False):
+        exe_dir = os.path.dirname(sys.executable)
+        dossiers.append(os.path.join(exe_dir, "_internal"))
+        dossiers.append(exe_dir)
+
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        dossiers.append(meipass)
+
+    dossiers.append(os.path.dirname(os.path.abspath(__file__)))
+    dossiers.append(os.getcwd())
+    dossiers.append(dossier_application())
 
     variantes = [
         nom_fichier,
-        nom_fichier.replace("é", "e"),
-        nom_fichier.replace("e", "é"),
-        nom_fichier.replace("è", "e"),
-        nom_fichier.replace("e", "è"),
+        unicodedata.normalize("NFC", nom_fichier),
+        unicodedata.normalize("NFD", nom_fichier),
+        nom_fichier.replace("è", "e").replace("é", "e"),
         nom_fichier.lower(),
     ]
 
-    candidats = []
-    for nom in variantes:
-        if dossier_pyinstaller:
-            candidats.append(os.path.join(dossier_pyinstaller, nom))
-        candidats.extend([
-            os.path.join(dossier_script, nom),
-            os.path.join(os.getcwd(), nom),
-            os.path.join(dossier_application(), nom),
-        ])
+    for dossier in dossiers:
+        if not dossier:
+            continue
+        for nom in variantes:
+            chemin = os.path.join(dossier, nom)
+            if os.path.isfile(chemin):
+                return chemin
 
-    for chemin in candidats:
-        if os.path.isfile(chemin):
-            return chemin
-
-    return candidats[0]
+    return None
 
 
 def maximiser_fenetre(fenetre):
@@ -154,6 +160,7 @@ class EdfPage:
         self.largeur_banniere = 0
         self.redimensionnement_id = None
         self.label_banniere = None
+        self._erreur_banniere = None
 
         self.toplevel = self.parent.winfo_toplevel()
         self.toplevel.configure(bg="white")
@@ -215,24 +222,7 @@ class EdfPage:
         if peut_retourner:
             cadre.bind("<Button-1>", lambda e: self.revenir_menu())
 
-        noms_candidats = [
-            FICHIER_BANNIERE_EDF,
-            "Bannière_Edf.png",
-            "Banniere_Edf.png",
-            "bannière_edf.png",
-            "banniere_edf.png",
-            os.path.join("assets", "Bannière_Edf.png"),
-            os.path.join("assets", "Banniere_Edf.png"),
-            os.path.join("images", "Bannière_Edf.png"),
-            os.path.join("images", "Banniere_Edf.png"),
-        ]
-
-        chemin_trouve = None
-        for nom in noms_candidats:
-            chemin = chemin_ressource(nom)
-            if os.path.isfile(chemin):
-                chemin_trouve = chemin
-                break
+        chemin_trouve = chemin_ressource(FICHIER_BANNIERE_EDF)
 
         if chemin_trouve:
             try:
@@ -261,8 +251,11 @@ class EdfPage:
                 return
             except Exception as erreur:
                 self.image_banniere_originale = None
-                if hasattr(self, "statut"):
-                    self.statut.config(text=f"Erreur bannière EDF : {erreur}")
+                self._erreur_banniere = (
+                    f"Bannière EDF illisible ({chemin_trouve}) : {erreur}"
+                )
+        else:
+            self._erreur_banniere = f"Bannière introuvable : {FICHIER_BANNIERE_EDF}"
 
         secours = tk.Label(
             cadre,
@@ -304,10 +297,10 @@ class EdfPage:
             "LANCZOS",
             Image.BICUBIC,
         )
-        self.image_banniere = ImageTk.PhotoImage(
-            img.resize((largeur, hauteur), resample)
-        )
-        self.label_banniere.config(image=self.image_banniere, height=hauteur)
+        photo = ImageTk.PhotoImage(img.resize((largeur, hauteur), resample))
+        self.image_banniere = photo
+        self.label_banniere.image = photo
+        self.label_banniere.config(image=photo, height=hauteur)
 
     # --------------------------------------------------------
     # ICONES
@@ -568,9 +561,13 @@ class EdfPage:
                 takefocus=False,
             ).pack(side="left", fill="x", expand=True, padx=4, ipady=7)
 
+        texte_statut = (
+            self._erreur_banniere
+            or "Aucun fichier ouvert · Année auto · % AB/% HC/% HP depuis la 1re date · TOTAL H = TOTAL HC + TOTAL HP"
+        )
         self.statut = ttk.Label(
             principal,
-            text="Aucun fichier ouvert · Année auto · % AB/% HC/% HP depuis la 1re date · TOTAL H = TOTAL HC + TOTAL HP",
+            text=texte_statut,
             style="Blanc.TLabel",
         )
         self.statut.pack(pady=5)
