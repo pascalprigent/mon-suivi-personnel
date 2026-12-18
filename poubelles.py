@@ -3,7 +3,7 @@ import os
 import sys
 import tkinter as tk
 from datetime import datetime
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 from PIL import Image, ImageDraw, ImageTk
 
 
@@ -18,15 +18,23 @@ INDICATEURS = ("Max", "Total", "Solde")
 FICHIER_BANNIERE = "Bannière_Poubelles.png"
 
 VERT_FONCE = "#1b5e20"
-VERT_FONCE_ACTIF = "#144818"
-VERT_CLAIR_ICONE = "#d8f3dc"
+VERT_ICONE = "#2e7d32"
+VERT_CLAIR_ICONE = "#e8f5e9"
 
 
-def chemin_donnees():
+def dossier_application():
     dossier = os.getenv("APPDATA") or os.path.expanduser("~")
     dossier = os.path.join(dossier, "MonSuiviPersonnel")
     os.makedirs(dossier, exist_ok=True)
-    return os.path.join(dossier, "poubelles.json")
+    return dossier
+
+
+def chemin_donnees_defaut():
+    return os.path.join(dossier_application(), "poubelles.json")
+
+
+def chemin_parametres_poubelles():
+    return os.path.join(dossier_application(), "parametres_poubelles.json")
 
 
 def chemin_ressource(nom):
@@ -75,7 +83,8 @@ class PoubellesPage:
     def __init__(self, root, retour_menu=None):
         self.root = root
         self.retour_menu = retour_menu
-        self.fichier = chemin_donnees()
+        self.fichier_defaut = chemin_donnees_defaut()
+        self.fichier = self.charger_dernier_chemin() or self.fichier_defaut
 
         self.image_banniere = None
         self.image_banniere_originale = None
@@ -171,14 +180,14 @@ class PoubellesPage:
                 )
 
     def creer_icone_enregistrer(self):
-        image = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+        image = Image.new("RGBA", (24, 24), (255, 255, 255, 0))
         dessin = ImageDraw.Draw(image)
-        blanc = "#ffffff"
+        vert = VERT_ICONE
         clair = VERT_CLAIR_ICONE
 
-        dessin.rounded_rectangle((2, 2, 22, 22), radius=3, fill=clair, outline=blanc, width=2)
-        dessin.rectangle((6, 3, 18, 10), fill=VERT_FONCE, outline=blanc)
-        dessin.rectangle((6, 14, 18, 20), fill=blanc, outline=VERT_FONCE, width=1)
+        dessin.rounded_rectangle((2, 2, 22, 22), radius=3, fill=clair, outline=vert, width=2)
+        dessin.rectangle((6, 3, 18, 10), fill=vert, outline=vert)
+        dessin.rectangle((6, 14, 18, 20), fill="white", outline=vert, width=1)
         return ImageTk.PhotoImage(image)
 
     def redimensionner_banniere(self, evenement):
@@ -248,10 +257,7 @@ class PoubellesPage:
         self.afficher_banniere(principal)
 
         ligne_titre = tk.Frame(principal, bg="white")
-        ligne_titre.pack(fill="x", padx=16, pady=(2, 4))
-        ligne_titre.grid_columnconfigure(0, weight=1)
-        ligne_titre.grid_columnconfigure(1, weight=0)
-        ligne_titre.grid_columnconfigure(2, weight=1)
+        ligne_titre.pack(pady=(2, 4))
 
         tk.Label(
             ligne_titre,
@@ -259,7 +265,7 @@ class PoubellesPage:
             font=("Segoe UI", 18, "bold"),
             fg="#794126",
             bg="white"
-        ).grid(row=0, column=1)
+        ).pack(side="left")
 
         self.icone_enregistrer = self.creer_icone_enregistrer()
         tk.Button(
@@ -267,18 +273,19 @@ class PoubellesPage:
             text="Enregistrer",
             image=self.icone_enregistrer,
             compound="left",
-            command=lambda: self.enregistrer_donnees(afficher_confirmation=True),
+            command=self.enregistrer_sous,
             font=("Segoe UI", 9, "bold"),
-            fg="white",
-            bg=VERT_FONCE,
-            activebackground=VERT_FONCE_ACTIF,
-            activeforeground="white",
-            relief="flat",
-            bd=0,
+            fg=VERT_FONCE,
+            bg="white",
+            activebackground="#f1f8f2",
+            activeforeground=VERT_FONCE,
+            relief="solid",
+            bd=1,
+            highlightbackground="#dcdcdc",
             cursor="hand2",
-            padx=12,
-            pady=5
-        ).grid(row=0, column=2, sticky="e")
+            padx=10,
+            pady=4
+        ).pack(side="left", padx=(14, 0))
 
         self.canvas = tk.Canvas(
             principal,
@@ -548,7 +555,7 @@ class PoubellesPage:
 
         self.redessiner_tout()
         self.statut.config(
-            text=f"Modification prise en compte. Cliquez sur Enregistrer pour sauvegarder ({self.fichier})."
+            text=f"Modification prise en compte. Cliquez sur Enregistrer pour choisir l'emplacement ({self.fichier})."
         )
 
     def annuler_edition(self):
@@ -589,6 +596,24 @@ class PoubellesPage:
     def actualiser_totaux(self):
         self.redessiner_tout()
 
+    def charger_dernier_chemin(self):
+        try:
+            with open(chemin_parametres_poubelles(), "r", encoding="utf-8") as f:
+                params = json.load(f)
+            chemin = params.get("dernier_fichier")
+            if chemin and os.path.isfile(chemin):
+                return chemin
+        except Exception:
+            pass
+        return None
+
+    def memoriser_chemin(self, chemin):
+        try:
+            with open(chemin_parametres_poubelles(), "w", encoding="utf-8") as f:
+                json.dump({"dernier_fichier": chemin}, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
     def charger_donnees(self):
         try:
             with open(
@@ -624,6 +649,27 @@ class PoubellesPage:
                 parent=self.root
             )
 
+    def enregistrer_sous(self):
+        self.valider_edition()
+
+        dossier_initial = os.path.dirname(self.fichier) if self.fichier else dossier_application()
+        nom_initial = os.path.basename(self.fichier) if self.fichier else "poubelles.json"
+
+        chemin = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Enregistrer les collectes",
+            initialdir=dossier_initial,
+            initialfile=nom_initial,
+            defaultextension=".json",
+            filetypes=[("Fichiers JSON", "*.json"), ("Tous les fichiers", "*.*")]
+        )
+
+        if not chemin:
+            return
+
+        self.fichier = chemin
+        self.enregistrer_donnees(afficher_confirmation=True)
+
     def enregistrer_donnees(self, afficher_confirmation=False):
         self.valider_edition()
         contenu = {
@@ -644,6 +690,7 @@ class PoubellesPage:
                     indent=2
                 )
 
+            self.memoriser_chemin(self.fichier)
             horodatage = datetime.now().strftime("%H:%M:%S")
             self.statut.config(
                 text=f"Collectes enregistrées à {horodatage} ({self.fichier})."
