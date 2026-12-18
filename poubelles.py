@@ -302,7 +302,7 @@ class PoubellesPage:
                 width=1
             )
 
-            police = ("Segoe UI", 9, "bold" if gras else "normal")
+            police = ("Segoe UI", 11, "bold" if gras else "normal")
             self.canvas.create_text(
                 (cx0 + cx1) / 2,
                 (y0 + y1) / 2,
@@ -334,7 +334,7 @@ class PoubellesPage:
         largeur_tableau = max(220, largeur * 0.5)
         x0 = (largeur - largeur_tableau) / 2
 
-        hauteur_ligne = 24
+        hauteur_ligne = 32
         y = 2
 
         # En-tête collectes
@@ -370,7 +370,7 @@ class PoubellesPage:
             )
 
         # Espace réduit entre les deux tableaux
-        y += 4
+        y += 6
 
         # En-tête récapitulatif (colonnes 2, 3 et 4 en gras)
         entetes_recap = ("RECAPITULATIF",) + COLONNES
@@ -451,14 +451,14 @@ class PoubellesPage:
         entree = tk.Entry(
             self.canvas,
             justify="center",
-            font=("Segoe UI", 9)
+            font=("Segoe UI", 11)
         )
         entree.insert(0, valeur)
         entree.place(
             x=x0 + 1,
             y=y0 + 1,
             width=max(20, (x1 - x0) - 2),
-            height=max(16, (y1 - y0) - 2)
+            height=max(24, (y1 - y0) - 2)
         )
 
         self.edition = (entree, type_edition, ligne, colonne)
