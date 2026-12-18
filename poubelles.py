@@ -310,6 +310,10 @@ class PoubellesPage:
             else (self.root.winfo_width() - 16 if self.root.winfo_width() > 10 else 1068)
         )
 
+        # Réduit la largeur totale des 4 colonnes de moitié et centre avec des marges blanches
+        largeur_tableau = max(220, largeur * 0.5)
+        x0 = (largeur - largeur_tableau) / 2
+
         hauteur_ligne = 24
         y = 2
 
@@ -323,7 +327,7 @@ class PoubellesPage:
             couleurs_entete.append(c)
 
         y = self._dessiner_ligne(
-            0, y, largeur, hauteur_ligne,
+            x0, y, largeur_tableau, hauteur_ligne,
             entetes, fonds_entete, couleurs_entete,
             [True, True, True, True]
         )
@@ -341,7 +345,7 @@ class PoubellesPage:
                 (mois, COLONNES[2], "collecte"),
             ]
             y = self._dessiner_ligne(
-                0, y, largeur, hauteur_ligne,
+                x0, y, largeur_tableau, hauteur_ligne,
                 vals, fonds, couleurs, gras, actions
             )
 
@@ -351,7 +355,7 @@ class PoubellesPage:
         # En-tête récapitulatif (colonnes 2, 3 et 4 en gras)
         entetes_recap = ("RECAPITULATIF",) + COLONNES
         y = self._dessiner_ligne(
-            0, y, largeur, hauteur_ligne,
+            x0, y, largeur_tableau, hauteur_ligne,
             entetes_recap, fonds_entete, couleurs_entete,
             [True, True, True, True]
         )
@@ -390,7 +394,7 @@ class PoubellesPage:
                 actions = None
 
             y = self._dessiner_ligne(
-                0, y, largeur, hauteur_ligne,
+                x0, y, largeur_tableau, hauteur_ligne,
                 vals,
                 ["#f5f5f5", "white", "white", "white"],
                 ["#333333", "#333333", "#333333", "#333333"],
