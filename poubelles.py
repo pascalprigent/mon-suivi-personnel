@@ -63,22 +63,12 @@ class PoubellesPage:
         self.charger_donnees()
         self.creer_interface()
         self.actualiser_totaux()
-        self.configurer_fermeture_fenetre()
+        self.bloquer_croix_fenetre()
 
-    def fermer_vers_menu(self):
-        self.annuler_edition()
-        if callable(self.retour_menu):
-            self.retour_menu()
-        else:
-            try:
-                self.root.winfo_toplevel().destroy()
-            except Exception:
-                pass
-
-    def configurer_fermeture_fenetre(self):
+    def bloquer_croix_fenetre(self):
         try:
             fenetre = self.root.winfo_toplevel()
-            fenetre.protocol("WM_DELETE_WINDOW", self.fermer_vers_menu)
+            fenetre.protocol("WM_DELETE_WINDOW", lambda: None)
         except Exception:
             pass
 
@@ -87,7 +77,8 @@ class PoubellesPage:
     # --------------------------------------------------------
 
     def sur_clic_banniere(self, evenement=None):
-        self.fermer_vers_menu()
+        if callable(self.retour_menu):
+            self.retour_menu()
 
     def afficher_banniere(self, parent):
         chemin = chemin_ressource(FICHIER_BANNIERE)
@@ -479,10 +470,7 @@ class PoubellesPage:
         if self.edition is not None:
             entree, _, _, _ = self.edition
             self.edition = None
-            try:
-                entree.destroy()
-            except tk.TclError:
-                pass
+            entree.destroy()
 
     # --------------------------------------------------------
     # CALCULS, CHARGEMENT ET ENREGISTREMENT
@@ -578,4 +566,3 @@ class PoubellesPage:
                 + str(erreur),
                 parent=self.root
             )
-```[cite: 1, 2]
