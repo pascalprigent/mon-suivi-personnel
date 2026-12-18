@@ -36,7 +36,7 @@ BLEU_FONCE = "#145a8d"
 BLEU_CLAIR = "#eaf4fc"
 
 FICHIER_BANNIERE_EDF = "Bannière_Edf.png"
-HAUTEUR_BANNIERE_EDF = 230
+HAUTEUR_BANNIERE_EDF = 250
 
 
 def dossier_application():
