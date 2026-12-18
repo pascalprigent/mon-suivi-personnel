@@ -39,6 +39,24 @@ def chemin_ressource(nom):
     return candidats[0]
 
 
+def maximiser_fenetre(fenetre):
+    toplevel = fenetre.winfo_toplevel()
+    try:
+        toplevel.state("zoomed")
+        return
+    except Exception:
+        pass
+    try:
+        toplevel.attributes("-zoomed", True)
+        return
+    except Exception:
+        pass
+    toplevel.update_idletasks()
+    w = toplevel.winfo_screenwidth()
+    h = toplevel.winfo_screenheight()
+    toplevel.geometry(f"{w}x{h}+0+0")
+
+
 class PoubellesPage:
 
     def __init__(self, root, retour_menu=None):
@@ -64,6 +82,7 @@ class PoubellesPage:
         self.creer_interface()
         self.actualiser_totaux()
         self.configurer_fermeture_fenetre()
+        maximiser_fenetre(self.root)
 
     def fermer_vers_menu(self):
         self.annuler_edition()
@@ -102,6 +121,7 @@ class PoubellesPage:
 
         self.label_banniere.pack(
             fill="x",
+            padx=0,
             pady=(0, 2)
         )
 
@@ -117,9 +137,9 @@ class PoubellesPage:
                     self.image_banniere_originale = image.convert("RGBA")
 
                 largeur_initiale = (
-                    self.root.winfo_width() - 16
+                    self.root.winfo_width()
                     if self.root.winfo_width() > 10
-                    else 1068
+                    else max(400, self.root.winfo_screenwidth())
                 )
                 self.appliquer_redimensionnement(largeur_initiale, forcer=True)
 
@@ -196,7 +216,7 @@ class PoubellesPage:
         principal.pack(
             fill="both",
             expand=True,
-            padx=8,
+            padx=0,
             pady=(0, 4)
         )
 
@@ -214,10 +234,9 @@ class PoubellesPage:
             principal,
             bg="white",
             bd=0,
-            highlightthickness=0,
-            height=495
+            highlightthickness=0
         )
-        self.canvas.pack(fill="both", expand=True)
+        self.canvas.pack(fill="both", expand=True, padx=8)
 
         self.canvas.bind("<Configure>", lambda e: self.redessiner_tout())
         self.canvas.bind("<Double-1>", self.sur_double_clic)
@@ -232,6 +251,7 @@ class PoubellesPage:
 
         self.statut.pack(
             anchor="w",
+            padx=8,
             pady=(2, 0)
         )
 
@@ -307,7 +327,7 @@ class PoubellesPage:
             400,
             self.canvas.winfo_width()
             if self.canvas.winfo_width() > 10
-            else (self.root.winfo_width() - 16 if self.root.winfo_width() > 10 else 1068)
+            else max(400, self.root.winfo_screenwidth() - 16)
         )
 
         # Réduit la largeur totale des 4 colonnes de moitié et centre avec des marges blanches
