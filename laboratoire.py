@@ -14,10 +14,6 @@ from PIL import Image, ImageTk, ImageDraw
 # CONFIGURATION LABORATOIRE
 # ============================================================
 
-LARGEUR = 1100
-HAUTEUR = 780
-HAUTEUR_BANNIERE = 230
-
 CHAMPS = ["Date", "HG", "TGO", "TGP", "GGT", "LDL", "CHL"]
 CHAMPS_GRAPHIQUE = ["HG", "LDL", "CHL"]
 
@@ -66,10 +62,22 @@ FICHIER_PARAMETRES = os.path.join(
 )
 
 
-def centrer_fenetre(fenetre):
-    x = max(0, (fenetre.winfo_screenwidth() - LARGEUR) // 2)
-    y = max(0, (fenetre.winfo_screenheight() - HAUTEUR) // 2 - 30)
-    fenetre.geometry(f"{LARGEUR}x{HAUTEUR}+{x}+{y}")
+def maximiser_fenetre(fenetre):
+    toplevel = fenetre.winfo_toplevel()
+    try:
+        toplevel.state("zoomed")
+        return
+    except Exception:
+        pass
+    try:
+        toplevel.attributes("-zoomed", True)
+        return
+    except Exception:
+        pass
+    toplevel.update_idletasks()
+    w = toplevel.winfo_screenwidth()
+    h = toplevel.winfo_screenheight()
+    toplevel.geometry(f"{w}x{h}+0+0")
 
 
 # ============================================================
@@ -93,18 +101,20 @@ class Application:
         self.parametres = {}
         self.icones_boutons = {}
 
+        self.image_banniere_originale = None
         self.image_banniere_laboratoire = None
+        self.largeur_banniere_courante = 0
+        self.redimensionnement_banniere_id = None
 
         self.charger_parametres()
 
         self.root.title("Laboratoire")
         self.root.configure(bg="white")
-        self.root.minsize(950, 700)
 
         self.creer_interface()
         self.configurer_fermeture_fenetre()
         self.charger_dernier_fichier()
-        centrer_fenetre(self.root)
+        maximiser_fenetre(self.root)
 
         self.root.after(
             500,
@@ -151,25 +161,19 @@ class Application:
     # --------------------------------------------------------
 
     def afficher_banniere(self):
-        hauteur_banniere = HAUTEUR_BANNIERE
-        padx_banniere = 22
-        largeur_banniere = LARGEUR - 2 * padx_banniere
-
-        cadre = tk.Frame(
+        self.cadre_banniere = tk.Frame(
             self.root,
             bg="#eaf4fc",
-            height=hauteur_banniere,
-            highlightthickness=1,
-            highlightbackground="#d2e4f2",
+            bd=0,
+            highlightthickness=0,
             cursor="hand2"
         )
-        cadre.pack(
+        self.cadre_banniere.pack(
             fill="x",
-            padx=padx_banniere,
-            pady=(22, 12)
+            padx=0,
+            pady=(0, 10)
         )
-        cadre.pack_propagate(False)
-        cadre.bind("<Button-1>", lambda e: self.revenir_menu())
+        self.cadre_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
 
         chemin_image = chemin_ressource(
             FICHIER_BANNIERE_LABORATOIRE
@@ -177,52 +181,82 @@ class Application:
 
         if os.path.isfile(chemin_image):
             try:
-                image_originale = Image.open(chemin_image)
-                image_originale = image_originale.convert("RGB")
+                with Image.open(chemin_image) as img:
+                    self.image_banniere_originale = img.convert("RGB")
 
-                resample = getattr(
-                    getattr(Image, "Resampling", Image),
-                    "LANCZOS",
-                    Image.BICUBIC
-                )
-
-                image_redimensionnee = image_originale.resize(
-                    (largeur_banniere, hauteur_banniere),
-                    resample
-                )
-
-                self.image_banniere_laboratoire = (
-                    ImageTk.PhotoImage(image_redimensionnee)
-                )
-
-                label_banniere = tk.Label(
-                    cadre,
-                    image=self.image_banniere_laboratoire,
+                self.label_banniere = tk.Label(
+                    self.cadre_banniere,
                     bg="#eaf4fc",
                     bd=0,
                     highlightthickness=0,
                     cursor="hand2"
                 )
-                label_banniere.pack(
+                self.label_banniere.pack(
                     fill="both",
                     expand=True
                 )
-                label_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
+                self.label_banniere.bind("<Button-1>", lambda e: self.revenir_menu())
+                self.label_banniere.bind(
+                    "<Configure>",
+                    self._planifier_redimension_banniere
+                )
+                self._appliquer_redimension_banniere(
+                    max(400, self.root.winfo_screenwidth())
+                )
                 return
 
             except Exception:
-                pass
+                self.image_banniere_originale = None
 
         label_secours = tk.Label(
-            cadre,
+            self.cadre_banniere,
             text="LABORATOIRE",
             font=("Segoe UI", 21, "bold"),
             fg=BLEU,
             bg="#eaf4fc",
             cursor="hand2"
         )
-        label_secours.pack(expand=True)
+        label_secours.pack(expand=True, pady=24)
         label_secours.bind("<Button-1>", lambda e: self.revenir_menu())
+
+    def _planifier_redimension_banniere(self, event):
+        if self.image_banniere_originale is None:
+            return
+
+        largeur = event.width
+        if largeur <= 1 or abs(largeur - self.largeur_banniere_courante) < 4:
+            return
+
+        if self.redimensionnement_banniere_id is not None:
+            self.label_banniere.after_cancel(
+                self.redimensionnement_banniere_id
+            )
+
+        self.redimensionnement_banniere_id = self.label_banniere.after(
+            80,
+            lambda w=largeur: self._appliquer_redimension_banniere(w)
+        )
+
+    def _appliquer_redimension_banniere(self, largeur):
+        self.redimensionnement_banniere_id = None
+        if self.image_banniere_originale is None or largeur <= 1:
+            return
+
+        self.largeur_banniere_courante = largeur
+        img = self.image_banniere_originale
+        hauteur = max(80, min(260, int(img.height * largeur / img.width)))
+
+        resample = getattr(
+            getattr(Image, "Resampling", Image),
+            "LANCZOS",
+            Image.BICUBIC
+        )
+        redim = img.resize((largeur, hauteur), resample)
+        self.image_banniere_laboratoire = ImageTk.PhotoImage(redim)
+        self.label_banniere.config(
+            image=self.image_banniere_laboratoire,
+            height=hauteur
+        )
 
     # --------------------------------------------------------
     # ICONES
@@ -388,30 +422,16 @@ class Application:
         except tk.TclError:
             pass
 
-        style.configure(
-            "Blanc.TFrame",
-            background="white"
-        )
-        style.configure(
-            "Blanc.TLabelframe",
-            background="white"
-        )
+        style.configure("Blanc.TFrame", background="white")
+        style.configure("Blanc.TLabelframe", background="white")
         style.configure(
             "Blanc.TLabelframe.Label",
             background="white",
             foreground="#202020",
             font=("Segoe UI", 10, "bold")
         )
-        style.configure(
-            "Blanc.TLabel",
-            background="white",
-            foreground="#202020"
-        )
-        style.configure(
-            "Blanc.TEntry",
-            fieldbackground="white",
-            foreground="#202020"
-        )
+        style.configure("Blanc.TLabel", background="white", foreground="#202020")
+        style.configure("Blanc.TEntry", fieldbackground="white", foreground="#202020")
 
         style.configure(
             "Bleu.TButton",
@@ -648,7 +668,7 @@ class Application:
             ("ouvrir", "Ouvrir un fichier", self.ouvrir),
             ("enregistrer", "Enregistrer", self.enregistrer),
             ("supprimer", "Supprimer le bilan sélectionné", self.supprimer),
-            ("graphique", "Voir les graphiques", self.afficher_graphiques)
+            ("graphique", "Voir les graphiques", self.afficher_graphiques),
         ]
 
         for cle, texte, commande in definitions:
@@ -798,9 +818,7 @@ class Application:
     # --------------------------------------------------------
 
     def cle_date(self, bilan):
-        valeur = str(
-            bilan.get("Date", "")
-        ).strip()
+        valeur = str(bilan.get("Date", "")).strip()
 
         for fmt in (
             "%d/%m/%Y",
@@ -809,10 +827,7 @@ class Application:
             "%d.%m.%Y"
         ):
             try:
-                return (
-                    0,
-                    datetime.strptime(valeur, fmt)
-                )
+                return (0, datetime.strptime(valeur, fmt))
             except ValueError:
                 pass
 
@@ -839,9 +854,7 @@ class Application:
 
     def valeur_numerique(self, valeur):
         try:
-            return float(
-                str(valeur).strip().replace(",", ".")
-            )
+            return float(str(valeur).strip().replace(",", "."))
         except (ValueError, TypeError):
             return None
 
@@ -854,10 +867,7 @@ class Application:
             self.tableau.delete(element)
 
         for index, bilan in enumerate(self.bilans):
-            valeurs = [
-                bilan.get(champ, "")
-                for champ in CHAMPS
-            ]
+            valeurs = [bilan.get(champ, "") for champ in CHAMPS]
             self.tableau.insert(
                 "",
                 "end",
@@ -894,12 +904,8 @@ class Application:
             entree.delete(0, tk.END)
 
         self.index_modification = None
-        self.bouton_ajouter.config(
-            text="Ajouter le bilan"
-        )
-        self.bouton_annuler.config(
-            state="disabled"
-        )
+        self.bouton_ajouter.config(text="Ajouter le bilan")
+        self.bouton_annuler.config(state="disabled")
 
     def action_formulaire(self):
         if self.index_modification is not None:
@@ -940,25 +946,16 @@ class Application:
 
         for champ in CHAMPS:
             self.entrees[champ].delete(0, tk.END)
-            self.entrees[champ].insert(
-                0,
-                str(bilan.get(champ, ""))
-            )
+            self.entrees[champ].insert(0, str(bilan.get(champ, "")))
 
         self.index_modification = index
 
-        self.bouton_ajouter.config(
-            text="Valider la modification"
-        )
-        self.bouton_annuler.config(
-            state="normal"
-        )
+        self.bouton_ajouter.config(text="Valider la modification")
+        self.bouton_annuler.config(state="normal")
 
         self.entrees["Date"].focus_set()
 
-        self.statut.config(
-            text="Modification du bilan sélectionné"
-        )
+        self.statut.config(text="Modification du bilan sélectionné")
 
     def valider_modification(self):
         bilan = self.lire_formulaire()
@@ -987,31 +984,21 @@ class Application:
 
     def annuler_modification(self):
         self.vider_formulaire()
-        self.tableau.selection_remove(
-            self.tableau.selection()
-        )
-        self.statut.config(
-            text="Modification annulée."
-        )
+        self.tableau.selection_remove(self.tableau.selection())
+        self.statut.config(text="Modification annulée.")
 
     # --------------------------------------------------------
     # CHARGEMENT ET SAUVEGARDE JSON
     # --------------------------------------------------------
 
     def charger_dernier_fichier(self):
-        chemin = self.parametres.get(
-            "dernier_fichier"
-        )
+        chemin = self.parametres.get("dernier_fichier")
 
         if not chemin or not os.path.isfile(chemin):
             return
 
         try:
-            with open(
-                chemin,
-                "r",
-                encoding="utf-8"
-            ) as f:
+            with open(chemin, "r", encoding="utf-8") as f:
                 donnees = json.load(f)
 
             if isinstance(donnees, list):
@@ -1022,39 +1009,27 @@ class Application:
                 self.afficher_dernier_bilan()
 
                 self.statut.config(
-                    text="Fichier chargé : "
-                    + os.path.basename(chemin)
+                    text="Fichier chargé : " + os.path.basename(chemin)
                 )
 
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur de chargement",
-                str(erreur)
-            )
+            messagebox.showerror("Erreur de chargement", str(erreur))
 
     def ouvrir(self):
         chemin = filedialog.askopenfilename(
             title="Ouvrir les bilans",
-            filetypes=[
-                ("Fichiers JSON", "*.json")
-            ]
+            filetypes=[("Fichiers JSON", "*.json")]
         )
 
         if not chemin:
             return
 
         try:
-            with open(
-                chemin,
-                "r",
-                encoding="utf-8"
-            ) as f:
+            with open(chemin, "r", encoding="utf-8") as f:
                 donnees = json.load(f)
 
             if not isinstance(donnees, list):
-                raise ValueError(
-                    "Format de fichier incorrect."
-                )
+                raise ValueError("Format de fichier incorrect.")
 
             self.bilans = donnees
             self.fichier = chemin
@@ -1065,15 +1040,11 @@ class Application:
             self.afficher_dernier_bilan()
 
             self.statut.config(
-                text="Fichier ouvert : "
-                + os.path.basename(chemin)
+                text="Fichier ouvert : " + os.path.basename(chemin)
             )
 
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur",
-                str(erreur)
-            )
+            messagebox.showerror("Erreur", str(erreur))
 
     def enregistrer(self):
         if not self.fichier:
@@ -1081,9 +1052,7 @@ class Application:
                 title="Enregistrer les bilans",
                 defaultextension=".json",
                 initialfile="laboratoire.json",
-                filetypes=[
-                    ("Fichiers JSON", "*.json")
-                ]
+                filetypes=[("Fichiers JSON", "*.json")]
             )
 
             if not chemin:
@@ -1092,17 +1061,8 @@ class Application:
             self.fichier = chemin
 
         try:
-            with open(
-                self.fichier,
-                "w",
-                encoding="utf-8"
-            ) as f:
-                json.dump(
-                    self.bilans,
-                    f,
-                    ensure_ascii=False,
-                    indent=2
-                )
+            with open(self.fichier, "w", encoding="utf-8") as f:
+                json.dump(self.bilans, f, ensure_ascii=False, indent=2)
 
             self.memoriser_fichier()
 
@@ -1111,10 +1071,7 @@ class Application:
             )
 
         except Exception as erreur:
-            messagebox.showerror(
-                "Erreur",
-                str(erreur)
-            )
+            messagebox.showerror("Erreur", str(erreur))
 
     # --------------------------------------------------------
     # SUPPRESSION
@@ -1170,18 +1127,11 @@ class Application:
             )
             return
 
-        bilans_tries = sorted(
-            self.bilans,
-            key=self.cle_date
-        )
+        bilans_tries = sorted(self.bilans, key=self.cle_date)
 
         points = []
-
         for bilan in bilans_tries:
-            date = self.date_objet(
-                bilan.get("Date", "")
-            )
-
+            date = self.date_objet(bilan.get("Date", ""))
             if date is not None:
                 points.append((date, bilan))
 
@@ -1193,20 +1143,13 @@ class Application:
             return
 
         fenetre = tk.Toplevel(self.root)
-        fenetre.title(
-            "Évolution HG - LDL - CHL"
-        )
-        fenetre.geometry("1100x700")
-        fenetre.minsize(800, 550)
+        fenetre.title("Évolution HG - LDL - CHL")
+        maximiser_fenetre(fenetre)
 
-        figure = Figure(
-            figsize=(11, 6),
-            dpi=100
-        )
+        figure = Figure(figsize=(11, 6), dpi=100)
         axe = figure.add_subplot(111)
 
         nombre_courbes = 0
-
         couleurs_courbes = {
             "HG": "#1f77b4",
             "LDL": "#ff0000",
@@ -1218,10 +1161,7 @@ class Application:
             valeurs_y = []
 
             for date, bilan in points:
-                valeur = self.valeur_numerique(
-                    bilan.get(champ, "")
-                )
-
+                valeur = self.valeur_numerique(bilan.get(champ, ""))
                 if valeur is not None:
                     valeurs_x.append(date)
                     valeurs_y.append(valeur)
@@ -1248,32 +1188,17 @@ class Application:
         axe.set_xlabel("")
         axe.set_ylabel("")
 
-        axe.xaxis.set_major_locator(
-            mdates.YearLocator()
-        )
-        axe.xaxis.set_major_formatter(
-            mdates.DateFormatter("%Y")
-        )
+        axe.xaxis.set_major_locator(mdates.YearLocator())
+        axe.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 
-        axe.tick_params(
-            axis="x",
-            labelsize=9,
-            rotation=45
-        )
+        axe.tick_params(axis="x", labelsize=9, rotation=45)
 
         for etiquette in axe.get_xticklabels():
             etiquette.set_rotation(45)
             etiquette.set_horizontalalignment("right")
 
-        axe.tick_params(
-            axis="y",
-            labelsize=9
-        )
-        axe.grid(
-            True,
-            linestyle="--",
-            alpha=0.5
-        )
+        axe.tick_params(axis="y", labelsize=9)
+        axe.grid(True, linestyle="--", alpha=0.5)
         axe.legend()
 
         marges = {
@@ -1282,13 +1207,7 @@ class Application:
             "bas": 0.25,
             "haut": 0.90
         }
-
-        marges.update(
-            self.parametres.get(
-                "marges_graphique",
-                {}
-            )
-        )
+        marges.update(self.parametres.get("marges_graphique", {}))
 
         figure.subplots_adjust(
             left=marges["gauche"],
@@ -1297,33 +1216,19 @@ class Application:
             top=marges["haut"]
         )
 
-        cadre_commandes = tk.Frame(
-            fenetre,
-            bg="#cfe8fb"
-        )
-        cadre_commandes.pack(
-            side="top",
-            fill="x",
-            padx=8,
-            pady=6
-        )
+        cadre_commandes = tk.Frame(fenetre, bg="#cfe8fb")
+        cadre_commandes.pack(side="top", fill="x", padx=8, pady=6)
 
-        canvas = FigureCanvasTkAgg(
-            figure,
-            master=fenetre
-        )
+        canvas = FigureCanvasTkAgg(figure, master=fenetre)
 
         def regler_marges():
             dialogue = tk.Toplevel(fenetre)
-            dialogue.title(
-                "Réglage des marges du graphique"
-            )
+            dialogue.title("Réglage des marges du graphique")
             dialogue.resizable(False, False)
             dialogue.transient(fenetre)
             dialogue.grab_set()
 
             variables = {}
-
             reglages = [
                 ("Marge gauche", "gauche", 0.05, 0.35),
                 ("Marge droite", "droite", 0.65, 0.99),
@@ -1331,27 +1236,11 @@ class Application:
                 ("Marge haute", "haut", 0.60, 0.99)
             ]
 
-            for ligne, (
-                titre,
-                cle,
-                minimum,
-                maximum
-            ) in enumerate(reglages):
-
-                ttk.Label(
-                    dialogue,
-                    text=titre
-                ).grid(
-                    row=ligne,
-                    column=0,
-                    padx=10,
-                    pady=8,
-                    sticky="w"
+            for ligne, (titre, cle, minimum, maximum) in enumerate(reglages):
+                ttk.Label(dialogue, text=titre).grid(
+                    row=ligne, column=0, padx=10, pady=8, sticky="w"
                 )
-
-                variable = tk.DoubleVar(
-                    value=marges[cle]
-                )
+                variable = tk.DoubleVar(value=marges[cle])
                 variables[cle] = variable
 
                 tk.Scale(
@@ -1362,12 +1251,7 @@ class Application:
                     resolution=0.01,
                     orient="horizontal",
                     length=300
-                ).grid(
-                    row=ligne,
-                    column=1,
-                    padx=10,
-                    pady=5
-                )
+                ).grid(row=ligne, column=1, padx=10, pady=5)
 
             def appliquer():
                 nouvelles = {
@@ -1401,28 +1285,14 @@ class Application:
                 canvas.draw_idle()
                 dialogue.destroy()
 
-            ttk.Button(
-                dialogue,
-                text="Appliquer",
-                command=appliquer
-            ).grid(
-                row=4,
-                column=0,
-                pady=12
+            ttk.Button(dialogue, text="Appliquer", command=appliquer).grid(
+                row=4, column=0, pady=12
             )
-
-            ttk.Button(
-                dialogue,
-                text="Fermer",
-                command=dialogue.destroy
-            ).grid(
-                row=4,
-                column=1,
-                pady=12
+            ttk.Button(dialogue, text="Fermer", command=dialogue.destroy).grid(
+                row=4, column=1, pady=12
             )
 
         style_graphique = ttk.Style()
-
         style_graphique.configure(
             "MargesBlanc.TButton",
             background="white",
@@ -1432,17 +1302,10 @@ class Application:
             bordercolor="#e8e8e8",
             relief="flat"
         )
-
         style_graphique.map(
             "MargesBlanc.TButton",
-            background=[
-                ("active", "#f3f8fc"),
-                ("pressed", "#eaf4fc")
-            ],
-            foreground=[
-                ("active", "#145a8d"),
-                ("pressed", "#145a8d")
-            ]
+            background=[("active", "#f3f8fc"), ("pressed", "#eaf4fc")],
+            foreground=[("active", "#145a8d"), ("pressed", "#145a8d")]
         )
 
         ttk.Button(
@@ -1450,26 +1313,14 @@ class Application:
             text="Marges",
             command=regler_marges,
             style="MargesBlanc.TButton"
-        ).pack(
-            side="left",
-            padx=5,
-            pady=4
-        )
+        ).pack(side="left", padx=5, pady=4)
 
         canvas.draw()
-
-        canvas.get_tk_widget().pack(
-            side="top",
-            fill="both",
-            expand=True
-        )
+        canvas.get_tk_widget().pack(side="top", fill="both", expand=True)
 
         def fermer_graphique():
             self.parametres["marges_graphique"] = marges
             self.enregistrer_parametres()
             fenetre.destroy()
 
-        fenetre.protocol(
-            "WM_DELETE_WINDOW",
-            fermer_graphique
-        )
+        fenetre.protocol("WM_DELETE_WINDOW", fermer_graphique)
